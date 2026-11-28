@@ -1,11 +1,12 @@
 import { ChevronLeftIcon } from "lucide-react";
+import { useEffect } from "react";
 import {
   Link,
   createFileRoute,
   notFound,
   useNavigate,
 } from "@tanstack/react-router";
-import { TransferId } from "@workspace/wallet";
+import { PositiveAmount, TransferId } from "@workspace/wallet";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
@@ -21,7 +22,10 @@ import {
 import { shownOverview } from "@/wallet/shown-overview";
 import { m } from "@/paraglide/messages";
 
-const TransferSearch = Schema.Struct({ transfer: Schema.optional(TransferId) });
+const TransferSearch = Schema.Struct({
+  transfer: Schema.optional(TransferId),
+  link: Schema.optional(PositiveAmount),
+});
 
 export const Route = createFileRoute("/_wallet/send/$asset")({
   ssr: false,
@@ -46,8 +50,16 @@ export const Route = createFileRoute("/_wallet/send/$asset")({
 
 function SendAsset() {
   const { overview, balance } = Route.useLoaderData();
-  const { transfer } = Route.useSearch();
+  const { transfer, link } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
+
+  useEffect(() => {
+    if (link !== undefined)
+      void navigate({
+        search: (current) => ({ transfer: current.transfer }),
+        replace: true,
+      });
+  }, [link, navigate]);
 
   const nav = (locked: boolean, edit?: () => void) => (
     <TopNav
@@ -87,6 +99,7 @@ function SendAsset() {
               asset={balance.asset}
               available={balance.amount}
               transfer={Option.fromNullishOr(transfer)}
+              linkAmount={Option.fromNullishOr(link)}
               nav={nav}
               onTransfer={(id) =>
                 void navigate({
