@@ -379,6 +379,14 @@ export const memoryChain = Layer.succeed(
     grantTreasury: Option.some({
       address: grantTreasuryAddress,
       sealGrant: sealedGrant,
+      submitGrant: (sealed) =>
+        Effect.suspend(() => {
+          if (world.failSubmit) return ledgerDown();
+
+          world.submitted.push(sealed);
+
+          return Effect.void;
+        }),
     }),
     validAddress: addressRules.hasValidChecksum,
     pastOpeningWindow: (sealed) =>

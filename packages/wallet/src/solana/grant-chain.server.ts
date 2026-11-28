@@ -15,6 +15,7 @@ import { solanaProfile } from "./profile";
 import type { SolanaRpc } from "./rpc.server";
 import { type SolanaSponsor, solanaSponsor } from "./seal.server";
 import { readKeypair } from "./sponsor-keys.server";
+import { solanaSend } from "./submission.server";
 import { encodeWireTransaction, signersOf } from "./wire-transaction";
 
 const base58Decoder = getBase58Decoder();
@@ -25,6 +26,7 @@ const treasuryOf = (
   treasury: SolanaSponsor,
 ): GrantTreasury => ({
   address: Schema.decodeSync(AccountAddress)(treasury.address),
+  submitGrant: solanaSend(rpc),
   sealGrant: Effect.fn("Chain.sealGrant")(function* (
     recipient: AccountAddress,
     amount: PositiveAmount,

@@ -35,6 +35,7 @@ import {
 } from "./GrantClaims.server";
 import { HumanCheck, type HumanCheckUnavailable } from "./HumanCheck.server";
 import { type GrantCampaignSettings, WalletSettings } from "./settings.server";
+import { confirmedReads } from "./wallet-reads.server";
 import type { StoreFailure } from "./store-failure.server";
 import { ReconcileGrant, WorkQueue, announcer } from "./work-queue.server";
 
@@ -69,6 +70,7 @@ export const grantFlow = Effect.gen(function* () {
   const humanCheck = yield* HumanCheck;
   const settings = yield* WalletSettings;
   const announce = announcer(yield* WorkQueue);
+  const { readStanding, readBalance } = yield* confirmedReads;
 
   const running: Option.Option<RunningCampaign> = Option.zipWith(
     Option.fromUndefinedOr(settings.grantCampaign),
@@ -100,10 +102,19 @@ export const grantFlow = Effect.gen(function* () {
       : new GrantsExhausted(shown);
   });
 
-  const submitted = Effect.fn("Wallet.submitGrant")(function* (
-    claim: GrantClaim,
-  ) {
-    yield* chain.submit(claim.sealed).pipe(
+  const treasuryFor = (claim: GrantClaim) =>
+    Option.filter(
+      chain.grantTreasury,
+      ({ address }) => address === claim.treasury,
+    );
+
+  const sent = Effect.fn("Wallet.sendGrant")(function* (claim: GrantClaim) {
+    const treasury = treasuryFor(claim);
+
+    if (Option.isNone(treasury))
+      return yield* Effect.logWarning("Grant treasury is no longer configured");
+
+    yield* treasury.value.submitGrant(claim.sealed).pipe(
       Effect.catchTag("SubmissionRejected", (refusal) =>
         Effect.logWarning("Grant submission refused", refusal).pipe(
           Effect.andThen(claims.pause(claim.campaign)),
@@ -113,8 +124,24 @@ export const grantFlow = Effect.gen(function* () {
         Effect.logWarning("Grant submission unconfirmed", failure),
       ),
     );
+  });
 
+  const submitted = Effect.fn("Wallet.submitGrant")(function* (
+    claim: GrantClaim,
+  ) {
+    yield* sent(claim);
     yield* announce(new ReconcileGrant({ id: claim.id }));
+  });
+
+  const paused = Effect.fn("Wallet.pausedGrants")(function* (
+    terms: GrantCampaignSettings,
+  ) {
+    const tally = yield* claims.tally(terms.id);
+
+    return new GrantsPaused({
+      ...termsOf(terms),
+      available: availableOf(terms, tally),
+    });
   });
 
   const released = Effect.fn("Wallet.releaseGrant")(function* (
@@ -130,10 +157,7 @@ export const grantFlow = Effect.gen(function* () {
   const replaced = Effect.fn("Wallet.replaceGrant")(function* (
     claim: GrantClaim,
   ) {
-    const treasury = Option.filter(
-      chain.grantTreasury,
-      ({ address }) => address === claim.treasury,
-    );
+    const treasury = treasuryFor(claim);
 
     if (claim.replacements >= grantReplacementLimit || Option.isNone(treasury))
       return yield* released(claim, "expired");
@@ -144,7 +168,7 @@ export const grantFlow = Effect.gen(function* () {
     if (Option.isSome(swapped)) {
       yield* submitted(swapped.value);
 
-      return true;
+      return false;
     }
 
     return Option.exists(
@@ -164,13 +188,7 @@ export const grantFlow = Effect.gen(function* () {
       Applied: ({ at }) => claims.settle(claim, at).pipe(Effect.as(false)),
       Rejected: () => released(claim, "rejected"),
       Expired: () => replaced(claim),
-      Undecided: () =>
-        chain.submit(claim.sealed).pipe(
-          Effect.catch((failure) =>
-            Effect.logWarning("Grant resubmission failed", failure),
-          ),
-          Effect.as(true),
-        ),
+      Undecided: () => sent(claim).pipe(Effect.as(true)),
     });
   });
 
@@ -206,7 +224,11 @@ export const grantFlow = Effect.gen(function* () {
 
     const held = yield* currentHeld(campaign.value.id, address);
 
-    return Option.isSome(held) ? stepOf(held.value) : new GrantNotClaimed();
+    if (Option.isSome(held)) return stepOf(held.value);
+
+    return Option.isSome(running)
+      ? new GrantNotClaimed()
+      : new NoGrantCampaign();
   });
 
   const reserved = Effect.fn("Wallet.reserveGrant")(function* (
@@ -231,15 +253,15 @@ export const grantFlow = Effect.gen(function* () {
             ? new GrantsProcessing(termsOf(terms))
             : new GrantsExhausted(termsOf(terms)),
         ),
+      Paused: () => paused(terms),
       AlreadyHeld: () =>
-        currentHeld(terms.id, address).pipe(
-          Effect.map(
-            Option.match({
-              onNone: () => new GrantsProcessing(termsOf(terms)),
-              onSome: stepOf,
-            }),
-          ),
-        ),
+        Effect.gen(function* () {
+          const held = yield* currentHeld(terms.id, address);
+
+          return Option.isSome(held)
+            ? stepOf(held.value)
+            : yield* paused(terms);
+        }),
       Reserved: ({ claim }) => submitted(claim).pipe(Effect.as(stepOf(claim))),
     });
   });
@@ -278,9 +300,9 @@ export const grantFlow = Effect.gen(function* () {
 
     if (Option.isSome(refusal)) return refusal.value;
 
-    if ((yield* chain.standing(address)) !== "open") return yield* reopening();
+    if ((yield* readStanding(address)) !== "open") return yield* reopening();
 
-    const funds = yield* chain.balance(treasury.address);
+    const funds = yield* readBalance(treasury.address);
 
     const funded = Option.exists(funds, (balance) => balance >= terms.amount);
 

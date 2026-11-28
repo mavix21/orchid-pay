@@ -55,15 +55,9 @@ const preflightOutcome = (
       );
 };
 
-export const solanaSubmission = (
-  rpc: SolanaRpc,
-  failures: SponsoredFailures,
-) => ({
-  submit: Effect.fn("Chain.submit")(function* (sealed: Sealed) {
+export const solanaSend = (rpc: SolanaRpc) =>
+  Effect.fn("Chain.send")(function* (sealed: Sealed) {
     const sent = yield* sentOf(sealed);
-
-    if (!(yield* failures.admits(sent.holder)))
-      return yield* new SubmissionRejected({ code: "sponsored_failure_limit" });
 
     yield* rpc
       .attempt(
@@ -75,6 +69,19 @@ export const solanaSubmission = (
         Schema.String,
       )
       .pipe(Effect.catchTag("RpcRefusal", preflightOutcome));
+  });
+
+export const solanaSubmission = (
+  rpc: SolanaRpc,
+  failures: SponsoredFailures,
+) => ({
+  submit: Effect.fn("Chain.submit")(function* (sealed: Sealed) {
+    const sent = yield* sentOf(sealed);
+
+    if (!(yield* failures.admits(sent.holder)))
+      return yield* new SubmissionRejected({ code: "sponsored_failure_limit" });
+
+    yield* solanaSend(rpc)(sealed);
   }),
   settlement: Effect.fn("Chain.settlement")(function* (sealed: Sealed) {
     const sent = yield* sentOf(sealed);

@@ -9,7 +9,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { AccountAddress, GrantId, PositiveAmount } from "../contract";
-import { sweepBatchSize } from "../policy";
+import { grantPauseSeconds, sweepBatchSize } from "../policy";
 import { epochAt, network } from "../record-network";
 import { Sealed } from "./chain-settlement.server";
 import { StoreFailure } from "./store-failure.server";
@@ -47,6 +47,7 @@ export type Reserved = Data.TaggedEnum<{
   Reserved: { readonly claim: GrantClaim };
   AlreadyHeld: { readonly claim: GrantClaim };
   CapReached: { readonly processing: boolean };
+  Paused: {};
 }>;
 
 export const Reserved = Data.taggedEnum<Reserved>();
@@ -208,6 +209,12 @@ export class GrantClaims extends Context.Service<
         const epoch = yield* currentEpoch;
         const scope = inCampaign(epoch, reservation.campaign);
 
+        const pauseEndsBefore = DateTime.toDateUtc(
+          DateTime.subtract(yield* DateTime.now, {
+            seconds: grantPauseSeconds,
+          }),
+        );
+
         const outcome = yield* stored(
           db.transaction((tx) =>
             Effect.gen(function* () {
@@ -220,8 +227,8 @@ export class GrantClaims extends Context.Service<
                 })
                 .onConflictDoNothing();
 
-              yield* tx
-                .select({ id: grantCampaigns.id })
+              const [locked] = yield* tx
+                .select({ pausedAt: grantCampaigns.pausedAt })
                 .from(grantCampaigns)
                 .where(campaignRow(epoch, reservation.campaign))
                 .for("update");
@@ -239,6 +246,13 @@ export class GrantClaims extends Context.Service<
 
               if (existing !== undefined)
                 return { kind: "held" as const, row: existing };
+
+              if (
+                locked?.pausedAt !== null &&
+                locked?.pausedAt !== undefined &&
+                locked.pausedAt > pauseEndsBefore
+              )
+                return { kind: "paused" as const };
 
               const [totals] = yield* tx
                 .select({
@@ -276,11 +290,6 @@ export class GrantClaims extends Context.Service<
                 })
                 .returning();
 
-              yield* tx
-                .update(grantCampaigns)
-                .set({ pausedAt: null })
-                .where(campaignRow(epoch, reservation.campaign));
-
               return { kind: "reserved" as const, row: inserted };
             }),
           ),
@@ -288,6 +297,8 @@ export class GrantClaims extends Context.Service<
 
         if (outcome.kind === "full")
           return Reserved.CapReached({ processing: outcome.processing });
+
+        if (outcome.kind === "paused") return Reserved.Paused();
 
         if (outcome.row === undefined)
           return yield* new StoreFailure({

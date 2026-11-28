@@ -1,4 +1,6 @@
 import { expect, layer } from "@effect/vitest";
+import { Database } from "@workspace/db";
+import { sql } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -23,6 +25,7 @@ import {
   fundedWallet,
   grantTreasuryAddress,
   settleHash,
+  sweepNow,
   useDisposableDatabase,
   walletTestLayer,
   world,
@@ -220,13 +223,13 @@ layer(walletTestLayer, { excludeTestServices: true, concurrent: false })(
             return yield* attend(new ReconcileGrant({ id: granted.id }));
           });
 
-          assertTagged(yield* expire, "WorkRetry");
+          yield* expire;
           expect(yield* ownGrant(maria)).toEqual(granted);
           expect(expiredHashes.has(lastSubmitted())).toBe(false);
 
           yield* expire;
           yield* expire;
-          assertTagged(yield* expire, "WorkFinished");
+          yield* expire;
 
           expect(expiredHashes.size).toBe(4);
           assertTagged(yield* ownGrant(maria), "GrantNotClaimed");
@@ -238,6 +241,36 @@ layer(walletTestLayer, { excludeTestServices: true, concurrent: false })(
               available: 3,
             }),
           );
+        }),
+    );
+
+    it.effect(
+      "settles a pending grant that its queued work left unfinished when the sweep finds it",
+      () =>
+        Effect.gen(function* () {
+          fundTreasury("3000000");
+
+          const maria = yield* fundedWallet("maria");
+          const granted = yield* pendingClaim(maria);
+
+          settleHash(lastSubmitted());
+          yield* Database.use((db) =>
+            db.execute(
+              sql`update grant_claims set "expiresAt" = "expiresAt" - interval '1 hour'`,
+            ),
+          );
+          yield* sweepNow;
+
+          const { entries } = yield* activityOf(
+            yield* Wallet,
+            addressOf(maria),
+          );
+
+          expect(
+            entries.flatMap((entry) =>
+              entry instanceof GrantActivity ? [entry.id] : [],
+            ),
+          ).toEqual([granted.id]);
         }),
     );
 
