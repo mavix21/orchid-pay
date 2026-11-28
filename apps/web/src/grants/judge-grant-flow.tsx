@@ -271,7 +271,7 @@ export function JudgeGrantFlow({
         <RestoreFlow
           walletClient={walletClient}
           back={{ onClick: read }}
-          onRestored={() => claimFor(terms, true)}
+          onRestored={() => claimFor(terms, false)}
         />
       </PasskeyBrowserGate>
     ),
