@@ -1,6 +1,8 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
+import * as Schema from "effect/Schema";
+import { PositiveAmount } from "../src/contract";
 import { PayoutPartner } from "../src/server/PayoutPartner.server";
 import { WalletSettings } from "../src/server/settings.server";
 import { Wallet } from "../src/server/Wallet.server";
@@ -22,7 +24,11 @@ import {
 
 export * from "./wallet-scenarios";
 
-export { draftedReceive, memoryChain } from "./memory-chain";
+export {
+  draftedReceive,
+  grantTreasuryAddress,
+  memoryChain,
+} from "./memory-chain";
 
 export const partnerAddress = randomAddress();
 
@@ -32,6 +38,12 @@ const settings = Layer.succeed(WalletSettings, {
   passkeyOrigins: [passkeyOrigin],
   humanCheckSecret: Redacted.make("human-check-secret"),
   sessionSecret: Redacted.make("session-secret"),
+  grantCampaign: {
+    id: "judges",
+    amount: Schema.decodeSync(PositiveAmount)("1000000"),
+    cap: Schema.decodeSync(PositiveAmount)("3000000"),
+    treasurySecret: Redacted.make("unused-treasury"),
+  },
 });
 
 const scenarios = walletScenarios({

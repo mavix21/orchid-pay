@@ -26,3 +26,7 @@ export const activityPageSize = 20;
 export const depositFreshness = 60;
 
 export const depositTimeBudget = 4 * 60;
+
+export const grantPauseSeconds = 10 * 60;
+
+export const grantReplacementLimit = 3;

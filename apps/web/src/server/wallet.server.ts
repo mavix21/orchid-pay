@@ -6,7 +6,11 @@ import {
   setCookie,
 } from "@tanstack/react-start/server";
 import { databaseLayer } from "@workspace/db";
-import { type AccountAddress, ServerFailure } from "@workspace/wallet";
+import {
+  type AccountAddress,
+  PositiveAmount,
+  ServerFailure,
+} from "@workspace/wallet";
 import {
   ClientAddress,
   PaymentRequests,
@@ -39,6 +43,12 @@ const walletSettingsLayer = Layer.suspend(() =>
     passkeyOrigins: env.PASSKEY_ORIGINS.split(","),
     humanCheckSecret: Redacted.make(env.TURNSTILE_SECRET_KEY),
     sessionSecret: Redacted.make(env.SESSION_SECRET),
+    grantCampaign: {
+      id: "judges",
+      amount: Schema.decodeSync(PositiveAmount)(env.JUDGE_GRANT_AMOUNT),
+      cap: Schema.decodeSync(PositiveAmount)(env.JUDGE_GRANT_CAP),
+      treasurySecret: Redacted.make(env.JUDGE_GRANT_TREASURY_SECRET),
+    },
   }),
 );
 

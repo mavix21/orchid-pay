@@ -68,6 +68,25 @@ const sealedDrafts = new Map<string, RecordedDraft>();
 
 const reserveSponsor = randomAddress();
 
+export const grantTreasuryAddress = randomAddress();
+
+const sealedGrant = (recipient: AccountAddress, value: PositiveAmount) =>
+  Effect.suspend(() =>
+    world.ledgerDown
+      ? ledgerDown()
+      : Effect.map(Clock.currentTimeMillis, (now) => {
+          const envelope = `memory-grant-${recipient}-${value}-${crypto.randomUUID()}`;
+
+          return new Sealed({
+            envelope,
+            hash: bytesToHex(sha256(new TextEncoder().encode(envelope))),
+            expiresAt: DateTime.makeUnsafe(
+              (Math.floor(now / 1000) + draftLifetime) * 1000,
+            ),
+          });
+        }),
+  );
+
 export const resetMemoryChain = () => {
   drafts.clear();
   sealedDrafts.clear();
@@ -357,6 +376,10 @@ export const memoryChain = Layer.succeed(
           );
         }),
       ),
+    grantTreasury: Option.some({
+      address: grantTreasuryAddress,
+      sealGrant: sealedGrant,
+    }),
     validAddress: addressRules.hasValidChecksum,
     pastOpeningWindow: (sealed) =>
       Effect.map(

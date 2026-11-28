@@ -214,12 +214,16 @@ const ensureDevVars = async () => {
   const sponsorSecret = existingSecret ?? devnet.newSponsorSecret();
   const sponsorAddress = sponsorAddressOf(devnet, sponsorSecret);
 
+  const treasurySecret =
+    existing.get("JUDGE_GRANT_TREASURY_SECRET") ?? devnet.newSponsorSecret();
+
   appendDevVars(
     existing,
     [
       ["SOLANA_RPC_URL", rpcUrl],
       ["SPONSOR_SECRET", sponsorSecret],
       ["SESSION_SECRET", randomBytes(32).toString("base64url")],
+      ["JUDGE_GRANT_TREASURY_SECRET", treasurySecret],
       ...Object.entries(humanCheckTestKeys),
     ].filter(([key]) => !existing.has(key)),
   );
@@ -227,6 +231,10 @@ const ensureDevVars = async () => {
     existingSecret === undefined
       ? `created the sponsor ${sponsorAddress}.`
       : `the sponsor is ${sponsorAddress}.`,
+  );
+
+  report(
+    `the judge grant treasury is ${devnet.grantTreasuryOf(treasurySecret)}; fund it with devnet USDC at https://faucet.circle.com to let wallets claim grants.`,
   );
 
   warnAboutRpcUrl(devnet, rpcUrl);

@@ -22,7 +22,7 @@ export function useMigratedDatabase() {
     await Effect.runPromise(
       Database.use((db) =>
         db.execute(
-          sql`truncate asset_orders, transfers, usernames, wallets, backups, passkey_challenges, deposits, deposit_cursors, external_payments, payment_requests, sponsored_failures`,
+          sql`truncate asset_orders, transfers, usernames, wallets, backups, passkey_challenges, deposits, deposit_cursors, external_payments, payment_requests, sponsored_failures, grant_claims, grant_campaigns`,
         ),
       ).pipe(Effect.provide(dbLayer)),
     );

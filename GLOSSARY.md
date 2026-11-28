@@ -72,6 +72,14 @@ _Avoid_: Withdrawal, cash-out, off-ramp.
 
 **Asset order**: A uniquely identified instruction to claim **Unclaimed funds**: a sender taking them back, or a wallet receiving a **Payment link**.
 
+**Grant campaign**: A capped giveaway of one asset amount to each wallet that claims it, paid from the campaign's own **Grant treasury**. Pending and settled grants count against its cap; a wallet holds at most one grant per campaign, and a fresh wallet can claim again.
+_Avoid_: Airdrop, faucet, promo.
+
+**Grant**: One wallet's credit from a **Grant campaign**. It is **pending** until its transfer settles, **received** once it has, and freed for another wallet if its transfer is rejected or can no longer settle.
+_Avoid_: Reward, bonus.
+
+**Grant treasury**: The account that holds a **Grant campaign**'s funds and authorizes its grants. Its key is separate from the **Reserve sponsor**, which pays the grants' fees.
+
 **Draft**: An unsigned transaction offered for approval before its expiry.
 _Avoid_: Completed transfer.
 

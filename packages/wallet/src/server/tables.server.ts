@@ -268,3 +268,65 @@ export const externalPayments = pgTable(
   },
   (table) => [index("external_payments_request").on(table.request)],
 );
+
+export const grantCampaigns = pgTable(
+  "grant_campaigns",
+  {
+    network: text().notNull(),
+    testnetEpoch: text().notNull(),
+    id: text().notNull(),
+    pausedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.network, table.testnetEpoch, table.id] }),
+  ],
+);
+
+export const grantClaims = pgTable(
+  "grant_claims",
+  {
+    id: uuid().primaryKey(),
+    network: text().notNull(),
+    testnetEpoch: text().notNull(),
+    campaign: text().notNull(),
+    wallet: text()
+      .notNull()
+      .references(() => wallets.address),
+    treasury: text().notNull(),
+    amount: bigint({ mode: "bigint" }).notNull(),
+    status: text({ enum: ["pending", "settled", "released"] }).notNull(),
+    envelope: text().notNull(),
+    hash: text().notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    replacements: integer().notNull().default(0),
+    failure: text({ enum: ["expired", "rejected"] }),
+    concludedAt: timestamp({ withTimezone: true }),
+    sweepCheckedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("grant_claims_one_per_wallet")
+      .on(table.network, table.testnetEpoch, table.campaign, table.wallet)
+      .where(sql`${table.status} <> 'released'`),
+    index("grant_claims_campaign_status").on(
+      table.network,
+      table.testnetEpoch,
+      table.campaign,
+      table.status,
+    ),
+    index("grant_claims_hash").on(table.hash),
+    index("grant_claims_wallet_settled")
+      .on(table.wallet, table.concludedAt)
+      .where(sql`${table.status} = 'settled'`),
+    check("grant_claims_positive_amount", sql`${table.amount} > 0`),
+    check(
+      "grant_claims_concluded",
+      sql`(${table.status} = 'pending') = (${table.concludedAt} is null)`,
+    ),
+    check(
+      "grant_claims_released_failure",
+      sql`(${table.status} = 'released') = (${table.failure} is not null)`,
+    ),
+  ],
+);
