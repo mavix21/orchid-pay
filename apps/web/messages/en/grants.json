@@ -18,7 +18,6 @@
   "grant_arriving": "On its way to @{username}",
   "grant_arriving_note": "This takes a few seconds.",
   "grant_received_label": "Received by @{username}",
-  "grant_received": "{amount} received",
   "grant_balance": "Balance {amount}",
   "grant_pass_on_note": "Create your own single-use link and share it with anyone.",
   "grant_pass_on": "Pass on {amount}",

@@ -560,9 +560,7 @@ function GrantReceivedScreen({
         <GrantHero
           motion="flourish"
           label={m.grant_received_label({ username })}
-          amount={m.grant_received({
-            amount: amountLabel(grant.amount, grant.asset),
-          })}
+          amount={amountLabel(grant.amount, grant.asset)}
         >
           {Option.match(balance, {
             onNone: () => null,
