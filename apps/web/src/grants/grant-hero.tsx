@@ -12,7 +12,7 @@ type HeroStyle = React.CSSProperties & {
   "--reveal-delay": string;
 };
 
-type TickStyle = React.CSSProperties & { "--tick": string };
+type RemainingStyle = React.CSSProperties & { "--remaining": string };
 
 export function GrantHero({
   motion,
@@ -77,30 +77,22 @@ export function GrantMeter({
   available: number;
   total: number;
 }) {
-  const claimed = total - available;
+  const remaining: RemainingStyle = {
+    "--remaining": `${(available / total) * 100}%`,
+  };
 
   return (
-    <div className="flex w-full max-w-60 flex-col items-center gap-1.5">
+    <div className="flex w-full max-w-60 flex-col items-center gap-2">
       <div
         aria-hidden="true"
         data-testid="grant-meter"
         data-available={available}
-        className="flex h-2 w-full items-end gap-0.5"
+        className="h-1.5 w-full overflow-hidden rounded-full bg-secondary"
       >
-        {Array.from({ length: total }, (_, index) => {
-          const style: TickStyle = { "--tick": `${index}` };
-
-          return (
-            <span
-              key={index}
-              style={style}
-              className={cn(
-                "grant-tick-in flex-1 rounded-full",
-                index < claimed ? "h-2/5 bg-muted" : "h-full bg-primary",
-              )}
-            />
-          );
-        })}
+        <div
+          style={remaining}
+          className="grant-meter-fill h-full w-(--remaining) rounded-full bg-primary"
+        />
       </div>
       <p className="text-caption text-muted-foreground tabular-nums">
         {m.grant_left({ available, total })}

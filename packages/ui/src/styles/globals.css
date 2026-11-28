@@ -307,17 +307,16 @@
   }
 }
 
-@keyframes grant-tick-in {
+@keyframes grant-meter-fill {
   from {
-    opacity: 0;
-    transform: scaleY(0.25);
+    transform: scaleX(0);
   }
 }
 
-@utility grant-tick-in {
-  transform-origin: 50% 100%;
-  animation: grant-tick-in 0.5s var(--ease-out-quint)
-    calc(var(--reveal-delay) + var(--tick) * 14ms) both;
+@utility grant-meter-fill {
+  transform-origin: 0 50%;
+  animation: grant-meter-fill 0.9s var(--ease-out-quint) var(--reveal-delay)
+    both;
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
