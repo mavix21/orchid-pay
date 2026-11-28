@@ -31,7 +31,6 @@ export interface GrantClaim {
 export interface GrantTally {
   readonly committed: bigint;
   readonly pending: number;
-  readonly pendingAmount: bigint;
   readonly pausedAt: Option.Option<DateTime.Utc>;
 }
 
@@ -142,7 +141,6 @@ export class GrantClaims extends Context.Service<
             .select({
               committed: sql<string>`coalesce(sum(${grantClaims.amount}), 0)::text`,
               pending: sql<number>`(count(*) filter (where ${grantClaims.status} = 'pending'))::int`,
-              pendingAmount: sql<string>`coalesce(sum(${grantClaims.amount}) filter (where ${grantClaims.status} = 'pending'), 0)::text`,
             })
             .from(grantClaims)
             .where(
@@ -163,7 +161,6 @@ export class GrantClaims extends Context.Service<
         return {
           committed: BigInt(totals?.committed ?? "0"),
           pending: totals?.pending ?? 0,
-          pendingAmount: BigInt(totals?.pendingAmount ?? "0"),
           pausedAt: Option.map(
             Option.fromNullishOr(paused?.pausedAt),
             DateTime.makeUnsafe,

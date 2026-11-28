@@ -242,7 +242,7 @@ layer(walletTestLayer, { excludeTestServices: true, concurrent: false })(
     );
 
     it.effect(
-      "pauses the campaign without reserving when its treasury cannot cover a grant or a grant is rejected",
+      "pauses the campaign without reserving when its treasury cannot cover a grant",
       () =>
         Effect.gen(function* () {
           fundTreasury("500000");
@@ -258,6 +258,30 @@ layer(walletTestLayer, { excludeTestServices: true, concurrent: false })(
           const bruno = yield* fundedWallet("bruno");
 
           assertTagged(yield* claim(bruno), "GrantsPaused");
+        }),
+    );
+
+    it.effect(
+      "replaces an expired grant only once when two reconciliations race",
+      () =>
+        Effect.gen(function* () {
+          fundTreasury("3000000");
+
+          const maria = yield* fundedWallet("maria");
+          const granted = yield* pendingClaim(maria);
+
+          world.evidence.set(lastSubmitted(), new Expired());
+
+          yield* Effect.all(
+            [
+              attend(new ReconcileGrant({ id: granted.id })),
+              attend(new ReconcileGrant({ id: granted.id })),
+            ],
+            { concurrency: "unbounded" },
+          );
+
+          expect(submittedHashes().size).toBe(2);
+          expect(yield* ownGrant(maria)).toEqual(granted);
         }),
     );
 

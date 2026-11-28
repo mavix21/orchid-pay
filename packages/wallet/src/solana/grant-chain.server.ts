@@ -14,7 +14,7 @@ import { computeUnitLimits, grantMessage } from "./envelope-drafts";
 import { solanaProfile } from "./profile";
 import type { SolanaRpc } from "./rpc.server";
 import { type SolanaSponsor, solanaSponsor } from "./seal.server";
-import { grantTreasuryKeypairOf } from "./sponsor-keys.server";
+import { readKeypair } from "./sponsor-keys.server";
 import { encodeWireTransaction, signersOf } from "./wire-transaction";
 
 const base58Decoder = getBase58Decoder();
@@ -69,7 +69,8 @@ export const solanaGrantChain = (
   treasurySecret: Option.Option<Redacted.Redacted<string>>,
 ): GrantChain => ({
   grantTreasury: treasurySecret.pipe(
-    Option.map((secret) => solanaSponsor(grantTreasuryKeypairOf(secret))),
+    Option.flatMap(readKeypair),
+    Option.map(solanaSponsor),
     Option.filter((treasury) => treasury.address !== sponsor.address),
     Option.map((treasury) => treasuryOf(rpc, sponsor, treasury)),
   ),

@@ -156,12 +156,12 @@ it.effect(
     }),
 );
 
-it("offers no treasury when its key is the sponsor's", () => {
+it.each([
+  ["the sponsor's key", base58.encode(keypairOf(1))],
+  ["an unreadable key", "not-a-keypair"],
+])("offers no treasury for %s", (_name, secret) => {
   expect(
-    solanaGrantChain(
-      rpc,
-      sponsor,
-      Option.some(Redacted.make(base58.encode(keypairOf(1)))),
-    ).grantTreasury,
+    solanaGrantChain(rpc, sponsor, Option.some(Redacted.make(secret)))
+      .grantTreasury,
   ).toEqual(Option.none());
 });

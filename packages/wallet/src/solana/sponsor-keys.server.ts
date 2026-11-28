@@ -19,11 +19,11 @@ const decodeKeypair = Option.liftThrowable(
   (text: string) => new Uint8Array(base58Encoder.encode(text)),
 );
 
+export const readKeypair = (secret: Redacted.Redacted<string>) =>
+  Option.filter(decodeKeypair(Redacted.value(secret)), isSolanaKeypair);
+
 const keypairOf = (secret: Redacted.Redacted<string>, refusal: string) =>
-  Option.getOrThrowWith(
-    Option.filter(decodeKeypair(Redacted.value(secret)), isSolanaKeypair),
-    () => new RangeError(refusal),
-  );
+  Option.getOrThrowWith(readKeypair(secret), () => new RangeError(refusal));
 
 export const sponsorKeypairOf = (secret: Redacted.Redacted<string>) =>
   keypairOf(secret, "The sponsor secret is not a base58 Solana keypair");

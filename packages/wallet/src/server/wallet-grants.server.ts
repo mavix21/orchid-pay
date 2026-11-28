@@ -270,8 +270,7 @@ export const grantFlow = Effect.gen(function* () {
 
     if (wallet.value.status === "recovered") return yield* reopening();
 
-    const tally = yield* claims.tally(terms.id);
-    const shown = yield* availabilityOf(terms, tally);
+    const shown = yield* availabilityOf(terms, yield* claims.tally(terms.id));
 
     if (!(shown instanceof GrantsAvailable)) return shown;
 
@@ -283,10 +282,7 @@ export const grantFlow = Effect.gen(function* () {
 
     const funds = yield* chain.balance(treasury.address);
 
-    const funded = Option.exists(
-      funds,
-      (balance) => balance >= tally.pendingAmount + terms.amount,
-    );
+    const funded = Option.exists(funds, (balance) => balance >= terms.amount);
 
     if (!funded) {
       yield* Effect.logWarning("Grant treasury cannot cover another grant");
