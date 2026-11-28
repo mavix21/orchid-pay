@@ -8,6 +8,7 @@ import {
   assetOrders,
   backups,
   deposits,
+  grantClaims,
   transfers,
   usernames,
   wallets,
@@ -40,6 +41,10 @@ export const pruneAbandonedOpenings = Effect.fn(
       .select({ address: deposits.wallet })
       .from(deposits)
       .where(eq(deposits.wallet, wallets.address)),
+    db
+      .select({ address: grantClaims.wallet })
+      .from(grantClaims)
+      .where(eq(grantClaims.wallet, wallets.address)),
   ];
 
   yield* db

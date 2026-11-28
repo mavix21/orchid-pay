@@ -31,12 +31,19 @@ import {
   type ClosingOrder,
   type Profiles,
   depositEntry,
+  grantEntry,
   linkClaimEntry,
   receivedEntry,
   sentEntry,
 } from "./activity-entries.server";
 import { StoredOrderJson } from "./asset-order-records.server";
-import { assetOrders, deposits, transfers, usernames } from "./tables.server";
+import {
+  assetOrders,
+  deposits,
+  grantClaims,
+  transfers,
+  usernames,
+} from "./tables.server";
 
 const timeKey = (column: AnyColumn) =>
   sql<string>`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
@@ -86,6 +93,11 @@ type Candidate = Data.TaggedEnum<{
   Deposited: {
     readonly cursor: ActivityCursor;
     readonly row: typeof deposits.$inferSelect;
+  };
+  Granted: {
+    readonly cursor: ActivityCursor;
+    readonly row: typeof grantClaims.$inferSelect;
+    readonly receivedAt: Date;
   };
 }>;
 
@@ -217,6 +229,24 @@ export const activityFor = Effect.fn("Transfers.activity")(function* ({
     .orderBy(desc(deposits.closedAt), desc(deposits.id))
     .limit(fetched);
 
+  const granted = yield* db
+    .select({
+      row: getTableColumns(grantClaims),
+      key: timeKey(grantClaims.concludedAt),
+    })
+    .from(grantClaims)
+    .where(
+      and(
+        eq(grantClaims.network, network),
+        eq(grantClaims.testnetEpoch, epoch),
+        eq(grantClaims.wallet, address),
+        eq(grantClaims.status, "settled"),
+        olderThan(grantClaims.concludedAt, grantClaims.id, cursor),
+      ),
+    )
+    .orderBy(desc(grantClaims.concludedAt), desc(grantClaims.id))
+    .limit(fetched);
+
   const candidates = yield* Effect.try({
     try: (): ReadonlyArray<Candidate> => [
       ...sent.map((entry) =>
@@ -252,6 +282,17 @@ export const activityFor = Effect.fn("Transfers.activity")(function* ({
           row: entry.row,
         }),
       ),
+      ...granted.flatMap((entry) =>
+        entry.row.concludedAt === null
+          ? []
+          : [
+              Candidate.Granted({
+                cursor: cursorOf(entry.key, entry.row.id),
+                row: entry.row,
+                receivedAt: entry.row.concludedAt,
+              }),
+            ],
+      ),
     ],
     catch: (cause) => new StoreFailure({ cause }),
   });
@@ -265,6 +306,7 @@ export const activityFor = Effect.fn("Transfers.activity")(function* ({
       Received: ({ row }) => (isClosed(row) ? [row.balanceId] : []),
       LinkClaim: () => [],
       Deposited: () => [],
+      Granted: () => [],
     }),
   );
 
@@ -341,6 +383,7 @@ export const activityFor = Effect.fn("Transfers.activity")(function* ({
         Received: (receivedCandidate) => receivedEntry(receivedCandidate),
         LinkClaim: linkClaimEntry,
         Deposited: ({ row }) => depositEntry(row),
+        Granted: ({ row, receivedAt }) => grantEntry(row, receivedAt),
       }),
   );
 

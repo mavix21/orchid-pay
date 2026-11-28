@@ -383,6 +383,19 @@ export const shownEntry = (
       createdAt: deposit.createdAt,
       openLink: false,
     }),
+    GrantActivity: (grant): ShownEntry => ({
+      title: m.activity_judge_grant(),
+      subtitle: m.activity_judge_grant_subtitle(),
+      badge: Option.none(),
+      direction: "in",
+      detail: m.activity_judge_grant_detail(),
+      media: new ExternalRecipient({ address: grant.from }),
+      counterparty: Option.none(),
+      amount: signedAmount("in", grant.amount, grant.asset),
+      memo: Option.none(),
+      createdAt: grant.createdAt,
+      openLink: false,
+    }),
   });
 
 export const paidRequestOf = (

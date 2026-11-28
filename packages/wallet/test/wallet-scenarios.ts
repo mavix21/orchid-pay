@@ -35,6 +35,7 @@ import { Backups } from "../src/server/Backups.server";
 import { Applied, Chain, type Sealed } from "../src/server/Chain.server";
 import { Deposits } from "../src/server/Deposits.server";
 import { Directory } from "../src/server/Directory.server";
+import { GrantClaims } from "../src/server/GrantClaims.server";
 import type { PayoutPartner } from "../src/server/PayoutPartner.server";
 import { RateLimits } from "../src/server/RateLimits.server";
 import type { WalletSettings } from "../src/server/settings.server";
@@ -80,6 +81,7 @@ const storesFor = <E>(db: Layer.Layer<Database, E>) =>
     AssetOrders.layer,
     Backups.layer,
     Deposits.layer,
+    GrantClaims.layer,
   ).pipe(Layer.provide(db), Layer.provide(recordingQueue));
 
 export const stores = storesFor(dbLayer);

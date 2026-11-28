@@ -16,6 +16,10 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import {
   AccountAddress,
+  type GrantAvailability,
+  type GrantClaimStep,
+  type HumanCheckToken,
+  type OwnGrantStep,
   SigningRequest,
   AssessmentStep,
   CheckedRecipient,
@@ -75,6 +79,8 @@ import type { PendingWork, WorkAttended } from "./work-queue.server";
 import { sweepFlow } from "./wallet-sweep.server";
 import { depositFlow } from "./wallet-deposits.server";
 import { workFlow } from "./wallet-work.server";
+import { grantFlow } from "./wallet-grants.server";
+import { GrantClaims } from "./GrantClaims.server";
 
 export class Wallet extends Context.Service<
   Wallet,
@@ -86,6 +92,14 @@ export class Wallet extends Context.Service<
     checkRecipient(
       to: CheckedRecipient,
     ): Effect.Effect<RecipientStep, ServerFailure>;
+    readonly grantAvailability: Effect.Effect<GrantAvailability, ServerFailure>;
+    claimGrant(
+      address: AccountAddress,
+      humanCheck: Option.Option<HumanCheckToken>,
+    ): Effect.Effect<GrantClaimStep, ServerFailure>;
+    ownGrant(
+      address: AccountAddress,
+    ): Effect.Effect<OwnGrantStep, ServerFailure>;
     readonly sweep: Effect.Effect<void, ServerFailure>;
     readonly ingestDeposits: Effect.Effect<void, ServerFailure>;
     readonly scheduled: Effect.Effect<void, ServerFailure>;
@@ -123,6 +137,7 @@ export class Wallet extends Context.Service<
       const { readBalance } = yield* confirmedReads;
       const { open, resume, reconcileOpening } = yield* openingFlow;
       const backup = yield* backupFlow;
+      const grants = yield* grantFlow;
 
       const proposedStep = (
         proposed: Proposed,
@@ -381,6 +396,7 @@ export class Wallet extends Context.Service<
           ),
         reconcileOpening,
         reconcileAsset: assetActions.reconcilePending,
+        reconcileGrant: grants.reconcileGrant,
       };
 
       const sweep = yield* sweepFlow({
@@ -439,6 +455,10 @@ export class Wallet extends Context.Service<
         assess: (address, intent) =>
           wrap(check.assess({ from: address, ...intent })),
         checkRecipient: (to) => wrap(check.checkRecipient(to)),
+        grantAvailability: wrap(grants.grantAvailability()),
+        claimGrant: (address, humanCheck) =>
+          wrap(grants.claimGrant(address, humanCheck)),
+        ownGrant: (address) => wrap(grants.ownGrant(address)),
         sweep: wrap(sweep),
         ingestDeposits: wrap(ingest()),
         scheduled: wrap(scheduled),
@@ -453,6 +473,7 @@ export class Wallet extends Context.Service<
       AssetOrders.layer,
       Backups.layer,
       Deposits.layer,
+      GrantClaims.layer,
       chainLayer,
       HumanCheck.layer,
     ]),

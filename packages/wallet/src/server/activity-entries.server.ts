@@ -12,6 +12,8 @@ import {
   DepositId,
   DestinationAddress,
   ExternalRecipient,
+  GrantActivity,
+  GrantId,
   PositiveAmount,
   Profile,
   ReceivedActivity,
@@ -22,10 +24,11 @@ import {
   type Settled,
   TransferId,
   Username,
+  baseAsset,
 } from "../contract";
 import { assetFromColumns } from "../record-network";
 import { StoreFailure } from "./Directory.server";
-import type { deposits } from "./tables.server";
+import type { deposits, grantClaims } from "./tables.server";
 import type { StoredOrder } from "./asset-order-records.server";
 import {
   OrderJson,
@@ -189,6 +192,22 @@ export const depositEntry = (row: typeof deposits.$inferSelect) =>
           address: Schema.decodeSync(DestinationAddress)(row.sender),
         }),
         asset: assetFromColumns(row),
+        amount: Schema.decodeSync(PositiveAmount)(row.amount.toString()),
+      }),
+    catch: (cause) => new StoreFailure({ cause }),
+  });
+
+export const grantEntry = (
+  row: typeof grantClaims.$inferSelect,
+  receivedAt: Date,
+) =>
+  Effect.try({
+    try: () =>
+      new GrantActivity({
+        id: Schema.decodeSync(GrantId)(row.id),
+        createdAt: DateTime.makeUnsafe(receivedAt),
+        from: Schema.decodeSync(DestinationAddress)(row.treasury),
+        asset: baseAsset,
         amount: Schema.decodeSync(PositiveAmount)(row.amount.toString()),
       }),
     catch: (cause) => new StoreFailure({ cause }),

@@ -3,7 +3,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { AccountAddress, AssetOrderId, TransferId } from "../contract";
+import { AccountAddress, AssetOrderId, GrantId, TransferId } from "../contract";
 import { workFirstDelay, workRetryCeiling } from "../policy";
 
 export class ReconcileTransfer extends Schema.TaggedClass<ReconcileTransfer>()(
@@ -21,10 +21,16 @@ export class ReconcileOpening extends Schema.TaggedClass<ReconcileOpening>()(
   { address: AccountAddress },
 ) {}
 
+export class ReconcileGrant extends Schema.TaggedClass<ReconcileGrant>()(
+  "ReconcileGrant",
+  { id: GrantId },
+) {}
+
 export const PendingWork = Schema.Union([
   ReconcileTransfer,
   ReconcileOpening,
   ReconcileAssetOrder,
+  ReconcileGrant,
 ]);
 
 export type PendingWork = typeof PendingWork.Type;

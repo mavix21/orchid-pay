@@ -27,6 +27,7 @@ import {
   type SessionStep,
 } from "./backup";
 import { UnclaimedFundsId } from "./unclaimed-funds";
+import { GrantActivity } from "./grants";
 import type { WalletUnavailable } from "./failures";
 import { HumanCheckRefused, type HumanCheckToken } from "./human-check";
 import {
@@ -78,6 +79,8 @@ export * from "./failures";
 export * from "./backup";
 
 export * from "./unclaimed-funds";
+
+export * from "./grants";
 
 export * from "./human-check";
 
@@ -404,6 +407,7 @@ export const ActivityEntry = Schema.Union([
   ReceivedActivity,
   ClaimedLinkActivity,
   DepositActivity,
+  GrantActivity,
 ]);
 
 export type ActivityEntry = typeof ActivityEntry.Type;

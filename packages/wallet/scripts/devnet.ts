@@ -21,6 +21,7 @@ import { USDC_MINT_ADDRESS } from "@workspace/orchid-links";
 import * as Redacted from "effect/Redacted";
 import { usdcAccountOf } from "../src/solana/program-addresses";
 import {
+  grantTreasuryKeypairOf,
   solanaSandboxDepositAddress,
   sponsorKeypairOf,
 } from "../src/solana/sponsor-keys.server";
@@ -44,6 +45,13 @@ export const newSponsorSecret = () => {
 export const sponsorAddressOf = (sponsorSecret: string) =>
   address(
     base58.encode(sponsorKeypairOf(Redacted.make(sponsorSecret)).slice(32)),
+  );
+
+export const grantTreasuryOf = (treasurySecret: string) =>
+  address(
+    base58.encode(
+      grantTreasuryKeypairOf(Redacted.make(treasurySecret)).slice(32),
+    ),
   );
 
 export const sandboxPartnerOf = (sponsorSecret: string) =>

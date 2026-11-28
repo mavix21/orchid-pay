@@ -6,6 +6,7 @@ import type { UnclaimedFundsId } from "../contract";
 import { type AssetAuthorized, AssetOrders } from "./AssetOrders.server";
 import { Chain, type ChainUnreachable } from "./Chain.server";
 import { Directory, type StoreFailure } from "./Directory.server";
+import { type GrantClaim, GrantClaims } from "./GrantClaims.server";
 import type { SealedOpening } from "./opening-attempt.server";
 import { sweepTimeBudget } from "../policy";
 import { rpcReadConcurrency } from "./settings.server";
@@ -21,6 +22,9 @@ export const sweepFlow = (actions: {
   readonly reconcileAsset: (
     entry: AssetAuthorized,
   ) => Effect.Effect<boolean, StoreFailure | ChainUnreachable>;
+  readonly reconcileGrant: (
+    claim: GrantClaim,
+  ) => Effect.Effect<boolean, StoreFailure | ChainUnreachable>;
   readonly closeGoneUnclaimedFunds: (
     id: UnclaimedFundsId,
   ) => Effect.Effect<void, StoreFailure | ChainUnreachable>;
@@ -30,6 +34,7 @@ export const sweepFlow = (actions: {
     const directory = yield* Directory;
     const transfers = yield* Transfers;
     const assets = yield* AssetOrders;
+    const grants = yield* GrantClaims;
 
     const goneUnclaimedFunds = Effect.gen(function* () {
       const ids = yield* transfers.unclaimedFundsToCheck;
@@ -45,6 +50,7 @@ export const sweepFlow = (actions: {
         const inFlight = yield* transfers.inFlight(runStartedAt);
         const assetOrders = yield* assets.inFlight(runStartedAt);
         const openings = yield* directory.stuckOpenings(runStartedAt);
+        const grantClaims = yield* grants.inFlight(runStartedAt);
 
         const records = yield* Effect.forEach(
           [
@@ -56,6 +62,9 @@ export const sweepFlow = (actions: {
             ),
             ...openings.map((opening) =>
               actions.reconcileOpening(opening).pipe(Effect.asVoid),
+            ),
+            ...grantClaims.map((claim) =>
+              actions.reconcileGrant(claim).pipe(Effect.asVoid),
             ),
           ],
           (program) => program.pipe(Effect.exit),

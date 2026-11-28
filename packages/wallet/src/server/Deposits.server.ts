@@ -20,6 +20,7 @@ import {
   assetOrders,
   depositCursors,
   deposits,
+  grantClaims,
   transfers,
   wallets,
 } from "./tables.server";
@@ -162,6 +163,10 @@ export class Deposits extends Context.Service<
                             .select({ hash: assetOrders.hash })
                             .from(assetOrders)
                             .where(inArray(assetOrders.hash, hashes))),
+                          ...(yield* tx
+                            .select({ hash: grantClaims.hash })
+                            .from(grantClaims)
+                            .where(inArray(grantClaims.hash, hashes))),
                         ];
 
                   const rows = page.deposits.flatMap((deposit) => {

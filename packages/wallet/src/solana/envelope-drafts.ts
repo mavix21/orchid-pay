@@ -80,6 +80,12 @@ export interface ExternalPaymentInput extends DraftWindow {
   readonly memo: TextMemo;
 }
 
+export interface GrantInput extends Drafting {
+  readonly treasury: Address;
+  readonly recipient: Address;
+  readonly amount: PositiveAmount;
+}
+
 export interface ReclaimInput extends Drafting {
   readonly address: Address;
   readonly unclaimedFunds: Address;
@@ -93,12 +99,12 @@ export const computeUnitLimits = {
   reclaim: 80_000,
 };
 
-const draft = (
+const compiledMessage = (
   feePayer: Address,
   drafting: DraftWindow,
   computeUnitLimit: number,
   instructions: ReadonlyArray<Instruction>,
-): UnsignedEnvelope => {
+) => {
   const message = pipe(
     createTransactionMessage({ version: 0 }),
     (current) => setTransactionMessageFeePayer(feePayer, current),
@@ -117,12 +123,25 @@ const draft = (
     (current) => appendTransactionMessageInstructions(instructions, current),
   );
 
-  return encodeEnvelope({
+  return compileTransaction(message).messageBytes;
+};
+
+const draft = (
+  feePayer: Address,
+  drafting: DraftWindow,
+  computeUnitLimit: number,
+  instructions: ReadonlyArray<Instruction>,
+): UnsignedEnvelope =>
+  encodeEnvelope({
     lastValidBlockHeight: drafting.lastValidBlockHeight,
     draftedSlot: drafting.draftedSlot,
-    messageBytes: compileTransaction(message).messageBytes,
+    messageBytes: compiledMessage(
+      feePayer,
+      drafting,
+      computeUnitLimit,
+      instructions,
+    ),
   });
-};
 
 export const draftOpening = (input: OpeningInput) => {
   const account = usdcAccountOf(input.address);
@@ -219,5 +238,17 @@ export const draftReclaim = (input: ReclaimInput) =>
       vault: vaultAddressOf(input.unclaimedFunds),
       destination: usdcAccountOf(input.address),
       rentRecipient: input.sponsor,
+    }),
+  ]);
+
+export const grantMessage = (input: GrantInput) =>
+  compiledMessage(input.sponsor, input, computeUnitLimits.payment, [
+    getTransferCheckedInstruction({
+      source: usdcAccountOf(input.treasury),
+      mint: USDC_MINT_ADDRESS,
+      destination: usdcAccountOf(input.recipient),
+      authority: createNoopSigner(input.treasury),
+      amount: input.amount,
+      decimals: solanaProfile.precisionOf(USDC_MINT_ADDRESS).decimals,
     }),
   ]);

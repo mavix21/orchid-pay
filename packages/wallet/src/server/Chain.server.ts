@@ -16,6 +16,7 @@ import type { AssetChain } from "./chain-assets.server";
 import type { DepositChain } from "./chain-deposits.server";
 import type { DestinationChain } from "./chain-destinations.server";
 import type { DraftChain } from "./chain-drafts.server";
+import type { GrantChain } from "./chain-grants.server";
 import type { ChainUnreachable } from "./chain-errors.server";
 import type { LinkChain } from "./chain-links.server";
 import type { RequestPaymentChain } from "./chain-request-payments.server";
@@ -29,6 +30,8 @@ export type { AccountStanding } from "./chain-accounts.server";
 export { DraftPurpose } from "./chain-drafts.server";
 
 export type { LinkReceive } from "./chain-links.server";
+
+export type { GrantTreasury } from "./chain-grants.server";
 
 export {
   ExternalPayment,
@@ -66,6 +69,7 @@ export class Chain extends Context.Service<
     DraftChain &
     LinkChain &
     DepositChain &
+    GrantChain &
     RequestPaymentChain & {
       validAddress(address: DestinationAddress): boolean;
       pastOpeningWindow(

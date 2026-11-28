@@ -1,6 +1,7 @@
 import { Database } from "@workspace/db";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import { AccountAddress, type Asset, baseAsset, sameAsset } from "../contract";
@@ -15,6 +16,7 @@ import { solanaAddressRules } from "./address-rules";
 import { solanaDepositChain } from "./deposit-chain.server";
 import { solanaDestinationChain } from "./destination-chain.server";
 import { solanaDraftChain } from "./draft-chain.server";
+import { solanaGrantChain } from "./grant-chain.server";
 import { solanaHoldings } from "./holdings.server";
 import { solanaRequestPayments } from "./request-payments.server";
 import { solanaRpc } from "./rpc.server";
@@ -51,6 +53,14 @@ export const solanaChainLayer = Layer.effect(
       ...drafts,
       ...solanaSubmission(rpc, sponsoredFailuresIn(yield* Database)),
       ...solanaRequestPayments(rpc),
+      ...solanaGrantChain(
+        rpc,
+        sponsor,
+        Option.map(
+          Option.fromUndefinedOr(settings.grantCampaign),
+          (campaign) => campaign.treasurySecret,
+        ),
+      ),
       validAsset: isUsdc,
       unclaimedFunds,
       unclaimedFundsClosedAt,
