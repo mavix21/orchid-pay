@@ -114,24 +114,34 @@ export const grantFlow = Effect.gen(function* () {
     if (Option.isNone(treasury))
       return yield* Effect.logWarning("Grant treasury is no longer configured");
 
-    yield* treasury.value.submitGrant(claim.sealed).pipe(
-      Effect.catchTag("SubmissionRejected", (refusal) =>
-        Effect.logWarning("Grant submission refused", refusal).pipe(
-          Effect.andThen(claims.pause(claim.campaign)),
+    yield* treasury.value
+      .submitGrant(claim.sealed)
+      .pipe(
+        Effect.catchTag("ChainUnreachable", (failure) =>
+          Effect.logWarning("Grant submission unconfirmed", failure),
         ),
-      ),
-      Effect.catchTag("ChainUnreachable", (failure) =>
-        Effect.logWarning("Grant submission unconfirmed", failure),
-      ),
-    );
+      );
   });
 
   const submitted = Effect.fn("Wallet.submitGrant")(function* (
     claim: GrantClaim,
   ) {
-    yield* sent(claim);
+    yield* sent(claim).pipe(
+      Effect.catchTag("SubmissionRejected", (refusal) =>
+        Effect.logWarning("Grant submission refused", refusal).pipe(
+          Effect.andThen(claims.pause(claim.campaign)),
+        ),
+      ),
+    );
     yield* announce(new ReconcileGrant({ id: claim.id }));
   });
+
+  const resent = (claim: GrantClaim) =>
+    sent(claim).pipe(
+      Effect.catchTag("SubmissionRejected", (refusal) =>
+        Effect.logWarning("Grant resubmission refused", refusal),
+      ),
+    );
 
   const paused = Effect.fn("Wallet.pausedGrants")(function* (
     terms: GrantCampaignSettings,
@@ -188,7 +198,7 @@ export const grantFlow = Effect.gen(function* () {
       Applied: ({ at }) => claims.settle(claim, at).pipe(Effect.as(false)),
       Rejected: () => released(claim, "rejected"),
       Expired: () => replaced(claim),
-      Undecided: () => sent(claim).pipe(Effect.as(true)),
+      Undecided: () => resent(claim).pipe(Effect.as(true)),
     });
   });
 

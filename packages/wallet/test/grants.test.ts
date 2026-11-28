@@ -223,13 +223,13 @@ layer(walletTestLayer, { excludeTestServices: true, concurrent: false })(
             return yield* attend(new ReconcileGrant({ id: granted.id }));
           });
 
-          yield* expire;
+          assertTagged(yield* expire, "WorkFinished");
           expect(yield* ownGrant(maria)).toEqual(granted);
           expect(expiredHashes.has(lastSubmitted())).toBe(false);
 
           yield* expire;
           yield* expire;
-          yield* expire;
+          assertTagged(yield* expire, "WorkFinished");
 
           expect(expiredHashes.size).toBe(4);
           assertTagged(yield* ownGrant(maria), "GrantNotClaimed");
