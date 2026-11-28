@@ -34,10 +34,9 @@ import { SessionConfirmation } from "@/wallet/session-confirmation";
 
 import {
   GrantActions,
+  GrantFinePrint,
   GrantHero,
   GrantMeter,
-  GrantNotes,
-  GrantSplit,
 } from "./grant-hero";
 import {
   type GrantAction,
@@ -356,12 +355,7 @@ function GrantOfferScreen({
           label={m.grant_offer_label()}
           amount={amountLabel(terms.amount, terms.asset)}
         >
-          <p className="text-body text-balance text-muted-foreground">
-            {m.grant_offer_split()}
-          </p>
-          <GrantSplit asset={terms.asset} amount={terms.amount} />
           <GrantMeter available={available} total={terms.total} />
-          <GrantNotes />
           {Option.isSome(problem) ? (
             <p role="alert" className="text-body text-destructive">
               {problem.value}
@@ -370,6 +364,7 @@ function GrantOfferScreen({
         </GrantHero>
       </main>
       <GrantActions>
+        <GrantFinePrint />
         {Option.match(holder, {
           onNone: () => (
             <>
@@ -554,12 +549,6 @@ function GrantReceivedScreen({
               </p>
             ),
           })}
-          {Option.isSome(onward) ? (
-            <>
-              <GrantSplit asset={grant.asset} amount={grant.amount} passing />
-              <ScreenNote>{m.grant_pass_on_note()}</ScreenNote>
-            </>
-          ) : null}
         </GrantHero>
       </main>
       <GrantActions>
@@ -590,7 +579,7 @@ function GrantReceivedScreen({
           nativeButton={false}
           render={<Link to="/home" data-testid="open-wallet" />}
         >
-          {m.grant_open_wallet()}
+          {Option.isSome(onward) ? m.grant_keep() : m.grant_open_wallet()}
         </Button>
       </GrantActions>
     </Screen>

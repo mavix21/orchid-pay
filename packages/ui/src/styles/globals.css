@@ -314,26 +314,10 @@
   }
 }
 
-@keyframes grant-part-in {
-  from {
-    opacity: 0;
-    transform: translate3d(calc(var(--part-shift) * -1), 0, 0);
-  }
-}
-
 @utility grant-tick-in {
   transform-origin: 50% 100%;
   animation: grant-tick-in 0.5s var(--ease-out-quint)
     calc(var(--reveal-delay) + var(--tick) * 14ms) both;
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-}
-
-@utility grant-part-in {
-  animation: grant-part-in 0.7s var(--ease-out-quint)
-    calc(var(--reveal-delay) + 0.15s) both;
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
