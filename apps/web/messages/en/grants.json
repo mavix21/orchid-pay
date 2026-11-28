@@ -29,6 +29,7 @@
   "grant_processing_wallet_ready": "Your account is ready. The last grants are being sent, so try again in a moment.",
   "grant_exhausted_title": "All {count} grants claimed",
   "grant_exhausted_message": "Every grant has been claimed. You can still create an account and try Orchid.",
+  "grant_exhausted_holder": "Every grant has been claimed. Your wallet is still yours to explore.",
   "grant_exhausted_wallet_ready": "The last grant was claimed while your account was opening. Your account is ready to use.",
   "grant_paused_title": "Grants paused for a moment",
   "grant_paused_message": "Orchid can't send grants right now. Try again in a few minutes.",

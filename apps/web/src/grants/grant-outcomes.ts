@@ -11,7 +11,6 @@ import type {
 import * as Data from "effect/Data";
 import * as Match from "effect/Match";
 
-import { amountLabel } from "@/send/money";
 import type { Answer } from "@/send/use-wallet-task";
 import { unavailableMessage } from "@/wallet/unavailable";
 
@@ -61,47 +60,13 @@ export type OwnNext = Data.TaggedEnum<{
 
 export const OwnNext = Data.taggedEnum<OwnNext>();
 
-const totalOf = (terms: GrantTerms) => ({
-  count: terms.total,
-  amount: amountLabel(terms.amount, terms.asset),
-});
+const offerScreen = (title: string, message: string, action: GrantAction) =>
+  new GrantScreen(title, message, action);
 
-const processing = (walletReady: boolean) =>
-  new GrantScreen(
-    m.grant_processing_title(),
-    walletReady
-      ? m.grant_processing_wallet_ready()
-      : m.grant_processing_message(),
-    walletReady ? "claim" : "refresh",
-    walletReady,
-  );
+const holderScreen = (title: string, message: string) =>
+  new GrantScreen(title, message, "claim", true);
 
-const exhausted = (terms: GrantTerms, walletReady: boolean) =>
-  new GrantScreen(
-    m.grant_exhausted_title(totalOf(terms)),
-    walletReady
-      ? m.grant_exhausted_wallet_ready()
-      : m.grant_exhausted_message(),
-    walletReady ? "wallet" : "explore",
-  );
-
-const paused = (walletReady: boolean) =>
-  new GrantScreen(
-    m.grant_paused_title(),
-    walletReady ? m.grant_paused_wallet_ready() : m.grant_paused_message(),
-    walletReady ? "claim" : "refresh",
-    walletReady,
-  );
-
-const noCampaign = (walletReady: boolean) =>
-  new GrantScreen(
-    m.grant_none_title(),
-    m.grant_none_message(),
-    walletReady ? "wallet" : "explore",
-  );
-
-const unreachable = (message: string, action: GrantAction) =>
-  new GrantScreen(m.grant_unreachable_title(), message, action);
+const unreachableTitle = () => m.grant_unreachable_title();
 
 export const grantOffer = (
   outcome: Answer<GrantAvailabilityOutcome>,
@@ -110,16 +75,45 @@ export const grantOffer = (
     GrantOffer.Closed({ outcome: outcome._tag, screen });
 
   const onUnavailable = (failure: WalletUnavailable) =>
-    closed(unreachable(unavailableMessage(failure), "refresh"));
+    closed(
+      offerScreen(unreachableTitle(), unavailableMessage(failure), "refresh"),
+    );
 
   return Match.valueTags(outcome, {
     GrantsAvailable: ({ asset, amount, total, available }) =>
       GrantOffer.Open({ terms: { asset, amount, total }, available }),
-    GrantsProcessing: () => closed(processing(false)),
-    GrantsExhausted: (terms) => closed(exhausted(terms, false)),
-    GrantsPaused: () => closed(paused(false)),
-    NoGrantCampaign: () => closed(noCampaign(false)),
-    DeviceFailure: () => closed(unreachable(m.link_device_failed(), "refresh")),
+    GrantsProcessing: () =>
+      closed(
+        offerScreen(
+          m.grant_processing_title(),
+          m.grant_processing_message(),
+          "refresh",
+        ),
+      ),
+    GrantsExhausted: ({ total }) =>
+      closed(
+        offerScreen(
+          m.grant_exhausted_title({ count: total }),
+          m.grant_exhausted_message(),
+          "explore",
+        ),
+      ),
+    GrantsPaused: () =>
+      closed(
+        offerScreen(
+          m.grant_paused_title(),
+          m.grant_paused_message(),
+          "refresh",
+        ),
+      ),
+    NoGrantCampaign: () =>
+      closed(
+        offerScreen(m.grant_none_title(), m.grant_none_message(), "explore"),
+      ),
+    DeviceFailure: () =>
+      closed(
+        offerScreen(unreachableTitle(), m.link_device_failed(), "refresh"),
+      ),
     Offline: onUnavailable,
     ServerUnreachable: onUnavailable,
     LedgerUnreachable: onUnavailable,
@@ -132,21 +126,49 @@ export const grantOffer = (
 
 export const claimNext = (
   outcome: Answer<ClaimGrantOutcome>,
-  walletReady: boolean,
+  newlyOpened: boolean,
 ): ClaimNext => {
   const halt = (screen: GrantScreen) =>
     ClaimNext.Halt({ outcome: outcome._tag, screen });
 
   const onUnavailable = (failure: WalletUnavailable) =>
-    halt(unreachable(unavailableMessage(failure), "claim"));
+    halt(holderScreen(unreachableTitle(), unavailableMessage(failure)));
 
   return Match.valueTags(outcome, {
     GrantPending: (grant) => ClaimNext.Follow({ grant }),
     GrantReceived: (grant) => ClaimNext.Receive({ grant }),
-    GrantsProcessing: () => halt(processing(walletReady)),
-    GrantsExhausted: (terms) => halt(exhausted(terms, walletReady)),
-    GrantsPaused: () => halt(paused(walletReady)),
-    NoGrantCampaign: () => halt(noCampaign(walletReady)),
+    GrantsProcessing: () =>
+      halt(
+        holderScreen(
+          m.grant_processing_title(),
+          newlyOpened
+            ? m.grant_processing_wallet_ready()
+            : m.grant_processing_message(),
+        ),
+      ),
+    GrantsExhausted: ({ total }) =>
+      halt(
+        new GrantScreen(
+          m.grant_exhausted_title({ count: total }),
+          newlyOpened
+            ? m.grant_exhausted_wallet_ready()
+            : m.grant_exhausted_holder(),
+          "wallet",
+        ),
+      ),
+    GrantsPaused: () =>
+      halt(
+        holderScreen(
+          m.grant_paused_title(),
+          newlyOpened
+            ? m.grant_paused_wallet_ready()
+            : m.grant_paused_message(),
+        ),
+      ),
+    NoGrantCampaign: () =>
+      halt(
+        new GrantScreen(m.grant_none_title(), m.grant_none_message(), "wallet"),
+      ),
     HumanCheckRefused: () => ClaimNext.Refused(),
     NotOpened: () => ClaimNext.OpenWallet(),
     NoWallet: () => ClaimNext.OpenWallet(),
@@ -167,7 +189,8 @@ export const claimNext = (
         ),
       ),
     SessionRequired: () => ClaimNext.ConfirmSession(),
-    DeviceFailure: () => halt(unreachable(m.link_device_failed(), "claim")),
+    DeviceFailure: () =>
+      halt(holderScreen(unreachableTitle(), m.link_device_failed())),
     Offline: onUnavailable,
     ServerUnreachable: onUnavailable,
     LedgerUnreachable: onUnavailable,

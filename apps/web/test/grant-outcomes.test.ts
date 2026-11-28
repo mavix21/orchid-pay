@@ -1,8 +1,8 @@
 import {
   GrantsExhausted,
-  GrantsPaused,
   GrantsProcessing,
   PositiveAmount,
+  RateLimited,
   baseAsset,
 } from "@workspace/wallet";
 import * as Option from "effect/Option";
@@ -21,30 +21,21 @@ it.each([
   [
     "last grant claimed while the account opened",
     new GrantsExhausted(terms),
-    true,
     { action: "wallet", walletReady: false },
-  ],
-  [
-    "last grant claimed before any account",
-    new GrantsExhausted(terms),
-    false,
-    { action: "explore", walletReady: false },
   ],
   [
     "remaining grants pending while the account opened",
     new GrantsProcessing(terms),
-    true,
     { action: "claim", walletReady: true },
   ],
   [
-    "campaign paused while the account opened",
-    new GrantsPaused({ ...terms, available: 3 }),
-    true,
+    "grant service unreachable right after the account opened",
+    new RateLimited(),
     { action: "claim", walletReady: true },
   ],
-])("%s", (_, outcome, walletReady, expected) => {
+])("%s", (_, outcome, expected) => {
   const halted = Option.liftPredicate(
-    claimNext(outcome, walletReady),
+    claimNext(outcome, true),
     ClaimNext.$is("Halt"),
   ).pipe(
     Option.map(({ outcome: tag, screen }) => ({

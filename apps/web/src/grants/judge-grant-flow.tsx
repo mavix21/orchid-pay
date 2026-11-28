@@ -53,33 +53,25 @@ import { onwardShare } from "./onward-share";
 
 import { m } from "@/paraglide/messages";
 
-interface Holder {
+interface ClaimAttempt {
+  readonly terms: GrantTerms;
   readonly username: string;
-  readonly opened: boolean;
+  readonly newlyOpened: boolean;
+  readonly attempt: number;
 }
 
 type JudgeStep = Data.TaggedEnum<{
   Reading: {};
-  OwnSessionNeeded: {};
+  SessionNeeded: {};
   Offered: {
     readonly offer: GrantOffer;
-    readonly holder: Option.Option<Holder>;
+    readonly holder: Option.Option<string>;
     readonly problem: Option.Option<string>;
   };
   Enrolling: { readonly terms: GrantTerms };
   Restoring: { readonly terms: GrantTerms };
-  Claiming: {
-    readonly terms: GrantTerms;
-    readonly username: string;
-    readonly walletReady: boolean;
-    readonly attempt: number;
-  };
-  ClaimSessionNeeded: {
-    readonly terms: GrantTerms;
-    readonly username: string;
-    readonly walletReady: boolean;
-    readonly attempt: number;
-  };
+  Claiming: { readonly claim: ClaimAttempt };
+  ClaimSessionNeeded: { readonly claim: ClaimAttempt };
   Following: { readonly grant: GrantPending; readonly username: string };
   Received: {
     readonly grant: GrantReceived;
@@ -95,20 +87,13 @@ type JudgeStep = Data.TaggedEnum<{
 
 const JudgeStep = Data.taggedEnum<JudgeStep>();
 
-interface ClaimAttempt {
-  readonly terms: GrantTerms;
-  readonly username: string;
-  readonly walletReady: boolean;
-  readonly attempt: number;
-}
-
 const followPause = 2_000;
 
 type ClaimAnswer = Answer<ClaimGrantOutcome>;
 
-const holderOf = (saved: Answer<SavedOutcome>): Option.Option<Holder> =>
+const holderOf = (saved: Answer<SavedOutcome>): Option.Option<string> =>
   Predicate.isTagged(saved, "SavedWallet")
-    ? Option.some({ username: saved.username, opened: saved.openingApproved })
+    ? Option.some(saved.username)
     : Option.none();
 
 const balanceOf = (
@@ -120,6 +105,11 @@ const balanceOf = (
         overview.balances.find((held) => held.asset.id === grant.asset.id),
       ).pipe(Option.map((held) => held.amount))
     : Option.none();
+
+const retried = (claim: ClaimAttempt) => ({
+  ...claim,
+  attempt: claim.attempt + 1,
+});
 
 export function JudgeGrantFlow({
   walletClient,
@@ -141,7 +131,7 @@ export function JudgeGrantFlow({
     );
 
   const offer = (
-    holder: Option.Option<Holder>,
+    holder: Option.Option<string>,
     problem: Option.Option<string> = Option.none(),
   ) =>
     task.run(grantEffects.availability(), (availability) =>
@@ -155,20 +145,20 @@ export function JudgeGrantFlow({
     task.run(walletEffects.saved(), (saved) => {
       const holder = holderOf(saved);
 
-      if (Option.isNone(holder) || !holder.value.opened) {
+      if (Option.isNone(holder)) {
         offer(holder);
 
         return;
       }
 
-      const { username } = holder.value;
+      const username = holder.value;
 
       task.run(grantEffects.own(), (own) =>
         Match.valueTags(ownNext(own), {
           Follow: ({ grant }) =>
             setStep(JudgeStep.Following({ grant, username })),
           Receive: ({ grant }) => receive(grant, username),
-          ConfirmSession: () => setStep(JudgeStep.OwnSessionNeeded()),
+          ConfirmSession: () => setStep(JudgeStep.SessionNeeded()),
           Offer: () => offer(holder),
         }),
       );
@@ -177,42 +167,29 @@ export function JudgeGrantFlow({
 
   useEffect(read, []);
 
-  const claimFor = (terms: GrantTerms, walletReady: boolean) => {
-    task.run(walletEffects.saved(), (saved) => {
-      const holder = holderOf(saved);
-
-      if (Option.isNone(holder) || !holder.value.opened) {
-        setStep(JudgeStep.Enrolling({ terms }));
-
-        return;
-      }
-
+  const claimFor = (terms: GrantTerms, newlyOpened: boolean) =>
+    task.run(walletEffects.saved(), (saved) =>
       setStep(
-        JudgeStep.Claiming({
-          terms,
-          username: holder.value.username,
-          walletReady,
-          attempt: 0,
+        Option.match(holderOf(saved), {
+          onNone: () => JudgeStep.Enrolling({ terms }),
+          onSome: (username) =>
+            JudgeStep.Claiming({
+              claim: { terms, username, newlyOpened, attempt: 0 },
+            }),
         }),
-      );
-    });
-  };
+      ),
+    );
 
-  const begin = (terms: GrantTerms, holder: Option.Option<Holder>) =>
-    Option.exists(holder, (found) => found.opened)
-      ? claimFor(terms, false)
-      : setStep(JudgeStep.Enrolling({ terms }));
-
-  const answerClaim = (attempt: ClaimAttempt) => (outcome: ClaimAnswer) =>
-    Match.valueTags(claimNext(outcome, attempt.walletReady), {
+  const answerClaim = (claim: ClaimAttempt) => (outcome: ClaimAnswer) =>
+    Match.valueTags(claimNext(outcome, claim.newlyOpened), {
       Follow: ({ grant }) =>
-        setStep(JudgeStep.Following({ grant, username: attempt.username })),
-      Receive: ({ grant }) => receive(grant, attempt.username),
-      ConfirmSession: () => setStep(JudgeStep.ClaimSessionNeeded(attempt)),
-      OpenWallet: () => setStep(JudgeStep.Enrolling({ terms: attempt.terms })),
+        setStep(JudgeStep.Following({ grant, username: claim.username })),
+      Receive: ({ grant }) => receive(grant, claim.username),
+      ConfirmSession: () => setStep(JudgeStep.ClaimSessionNeeded({ claim })),
+      OpenWallet: () => setStep(JudgeStep.Enrolling({ terms: claim.terms })),
       Refused: () =>
         offer(
-          Option.some({ username: attempt.username, opened: true }),
+          Option.some(claim.username),
           Option.some(m.grant_human_check_refused()),
         ),
       Halt: ({ outcome: tag, screen }) =>
@@ -220,7 +197,7 @@ export function JudgeGrantFlow({
           JudgeStep.Halted({
             outcome: tag,
             screen,
-            retry: Option.some({ ...attempt, attempt: attempt.attempt + 1 }),
+            retry: Option.some(retried(claim)),
           }),
         ),
     });
@@ -231,7 +208,7 @@ export function JudgeGrantFlow({
       Match.when("claim", () =>
         Option.match(retry, {
           onNone: read,
-          onSome: (attempt) => setStep(JudgeStep.Claiming(attempt)),
+          onSome: (claim) => setStep(JudgeStep.Claiming({ claim })),
         }),
       ),
       Match.when("explore", () => undefined),
@@ -248,7 +225,7 @@ export function JudgeGrantFlow({
         </p>
       </Screen>
     ),
-    OwnSessionNeeded: () => (
+    SessionNeeded: () => (
       <Screen>
         <JudgeHeader />
         <SessionConfirmation client={walletClient} onConfirmed={read} />
@@ -262,7 +239,7 @@ export function JudgeGrantFlow({
             available={available}
             holder={holder}
             problem={problem}
-            onClaim={() => begin(terms, holder)}
+            onClaim={() => claimFor(terms, false)}
             onRestore={() => setStep(JudgeStep.Restoring({ terms }))}
           />
         ),
@@ -298,25 +275,23 @@ export function JudgeGrantFlow({
         />
       </PasskeyBrowserGate>
     ),
-    Claiming: (attempt) => (
+    Claiming: ({ claim }) => (
       <GrantClaimScreen
-        key={attempt.attempt}
-        attempt={attempt}
-        onAnswer={answerClaim(attempt)}
+        key={claim.attempt}
+        claim={claim}
+        onAnswer={answerClaim(claim)}
       />
     ),
-    ClaimSessionNeeded: (attempt) => (
+    ClaimSessionNeeded: ({ claim }) => (
       <>
         <GrantWorkingScreen
-          label={m.grant_sending_to({ username: attempt.username })}
-          amount={amountLabel(attempt.terms.amount, attempt.terms.asset)}
+          label={m.grant_sending_to({ username: claim.username })}
+          amount={amountLabel(claim.terms.amount, claim.terms.asset)}
         />
         <SessionConfirmation
           client={walletClient}
           onConfirmed={() =>
-            setStep(
-              JudgeStep.Claiming({ ...attempt, attempt: attempt.attempt + 1 }),
-            )
+            setStep(JudgeStep.Claiming({ claim: retried(claim) }))
           }
         />
       </>
@@ -326,6 +301,7 @@ export function JudgeGrantFlow({
         grant={grant}
         username={username}
         onReceived={(received) => receive(received, username)}
+        onSessionNeeded={() => setStep(JudgeStep.SessionNeeded())}
         onReleased={read}
       />
     ),
@@ -366,13 +342,11 @@ function GrantOfferScreen({
 }: {
   terms: GrantTerms;
   available: number;
-  holder: Option.Option<Holder>;
+  holder: Option.Option<string>;
   problem: Option.Option<string>;
   onClaim: () => void;
   onRestore: () => void;
 }) {
-  const claimsHere = Option.filter(holder, (found) => found.opened);
-
   return (
     <Screen>
       <JudgeHeader action={<LanguageSwitch />} />
@@ -396,7 +370,7 @@ function GrantOfferScreen({
         </GrantHero>
       </main>
       <GrantActions>
-        {Option.match(claimsHere, {
+        {Option.match(holder, {
           onNone: () => (
             <>
               <Button
@@ -406,19 +380,17 @@ function GrantOfferScreen({
               >
                 {m.grant_claim_in_orchid()}
               </Button>
-              {Option.isNone(holder) ? (
-                <Button
-                  className="w-full"
-                  variant="ghost"
-                  data-testid="claim-grant-restore"
-                  onClick={onRestore}
-                >
-                  {m.welcome_have_account()}
-                </Button>
-              ) : null}
+              <Button
+                className="w-full"
+                variant="ghost"
+                data-testid="claim-grant-restore"
+                onClick={onRestore}
+              >
+                {m.welcome_have_account()}
+              </Button>
             </>
           ),
-          onSome: ({ username }) => (
+          onSome: (username) => (
             <Button
               className="w-full"
               data-testid="claim-grant"
@@ -435,10 +407,10 @@ function GrantOfferScreen({
 }
 
 function GrantClaimScreen({
-  attempt,
+  claim,
   onAnswer,
 }: {
-  attempt: ClaimAttempt;
+  claim: ClaimAttempt;
   onAnswer: (outcome: ClaimAnswer) => void;
 }) {
   const status = useHumanCheckStatus();
@@ -453,13 +425,12 @@ function GrantClaimScreen({
   }, [status]);
 
   return (
-    <>
-      <GrantWorkingScreen
-        label={m.grant_sending_to({ username: attempt.username })}
-        amount={amountLabel(attempt.terms.amount, attempt.terms.asset)}
-      />
+    <GrantWorkingScreen
+      label={m.grant_sending_to({ username: claim.username })}
+      amount={amountLabel(claim.terms.amount, claim.terms.asset)}
+    >
       <HumanCheckWidget quiet />
-    </>
+    </GrantWorkingScreen>
   );
 }
 
@@ -467,10 +438,12 @@ function GrantWorkingScreen({
   label,
   amount,
   note,
+  children,
 }: {
   label: string;
   amount: string;
   note?: string;
+  children?: React.ReactNode;
 }) {
   return (
     <Screen>
@@ -480,7 +453,7 @@ function GrantWorkingScreen({
           {note === undefined ? null : <ScreenNote>{note}</ScreenNote>}
         </GrantHero>
       </main>
-      <GrantActions />
+      <GrantActions>{children}</GrantActions>
     </Screen>
   );
 }
@@ -489,11 +462,13 @@ function GrantFollowScreen({
   grant,
   username,
   onReceived,
+  onSessionNeeded,
   onReleased,
 }: {
   grant: GrantPending;
   username: string;
   onReceived: (grant: GrantReceived) => void;
+  onSessionNeeded: () => void;
   onReleased: () => void;
 }) {
   useEffect(() => {
@@ -506,6 +481,12 @@ function GrantFollowScreen({
 
         if (Predicate.isTagged(own, "GrantReceived")) {
           onReceived(own);
+
+          return;
+        }
+
+        if (Predicate.isTagged(own, "SessionRequired")) {
+          onSessionNeeded();
 
           return;
         }

@@ -53,13 +53,16 @@ function SendAsset() {
   const { transfer, link } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
 
+  const sending =
+    Predicate.isTagged(overview, "Holding") && balance !== undefined;
+
   useEffect(() => {
-    if (link !== undefined)
+    if (link !== undefined && sending)
       void navigate({
         search: (current) => ({ transfer: current.transfer }),
         replace: true,
       });
-  }, [link, navigate]);
+  }, [link, sending, navigate]);
 
   const nav = (locked: boolean, edit?: () => void) => (
     <TopNav

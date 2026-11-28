@@ -29,6 +29,7 @@
   "grant_processing_wallet_ready": "Tu cuenta está lista. Se están enviando los últimos aportes; inténtalo de nuevo en un momento.",
   "grant_exhausted_title": "Se entregaron los {count} aportes",
   "grant_exhausted_message": "Ya se entregaron todos los aportes. Igual puedes crear una cuenta y probar Orchid.",
+  "grant_exhausted_holder": "Ya se entregaron todos los aportes. Tu billetera sigue lista para explorar.",
   "grant_exhausted_wallet_ready": "El último aporte se entregó mientras se abría tu cuenta. Tu cuenta ya está lista para usar.",
   "grant_paused_title": "Aportes en pausa por un momento",
   "grant_paused_message": "Orchid no puede enviar aportes ahora. Inténtalo de nuevo en unos minutos.",
