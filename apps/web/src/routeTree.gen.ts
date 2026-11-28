@@ -20,6 +20,7 @@ import { Route as WalletLinksRouteImport } from "./routes/_wallet/links";
 import { Route as WalletReceiveRouteImport } from "./routes/_wallet/receive";
 import { Route as WalletRequestRouteImport } from "./routes/_wallet/request";
 import { Route as PayIdRouteImport } from "./routes/pay/$id";
+import { Route as WelcomeJudgesRouteImport } from "./routes/welcome/judges";
 import { Route as WalletAppActivityRouteImport } from "./routes/_wallet/_app/activity";
 import { Route as WalletAppHomeRouteImport } from "./routes/_wallet/_app/home";
 import { Route as WalletAppSettingsRouteImport } from "./routes/_wallet/_app/settings";
@@ -80,6 +81,11 @@ const PayIdRoute = PayIdRouteImport.update({
   path: "/pay/$id",
   getParentRoute: () => rootRouteImport,
 } as any);
+const WelcomeJudgesRoute = WelcomeJudgesRouteImport.update({
+  id: "/welcome/judges",
+  path: "/welcome/judges",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const WalletAppActivityRoute = WalletAppActivityRouteImport.update({
   id: "/activity",
   path: "/activity",
@@ -121,6 +127,7 @@ export interface FileRoutesByFullPath {
   "/receive": typeof WalletReceiveRoute;
   "/request": typeof WalletRequestRoute;
   "/pay/$id": typeof PayIdRoute;
+  "/welcome/judges": typeof WelcomeJudgesRoute;
   "/activity": typeof WalletAppActivityRoute;
   "/home": typeof WalletAppHomeRoute;
   "/settings": typeof WalletAppSettingsRoute;
@@ -138,6 +145,7 @@ export interface FileRoutesByTo {
   "/receive": typeof WalletReceiveRoute;
   "/request": typeof WalletRequestRoute;
   "/pay/$id": typeof PayIdRoute;
+  "/welcome/judges": typeof WelcomeJudgesRoute;
   "/activity": typeof WalletAppActivityRoute;
   "/home": typeof WalletAppHomeRoute;
   "/settings": typeof WalletAppSettingsRoute;
@@ -158,6 +166,7 @@ export interface FileRoutesById {
   "/_wallet/receive": typeof WalletReceiveRoute;
   "/_wallet/request": typeof WalletRequestRoute;
   "/pay/$id": typeof PayIdRoute;
+  "/welcome/judges": typeof WelcomeJudgesRoute;
   "/_wallet/_app/activity": typeof WalletAppActivityRoute;
   "/_wallet/_app/home": typeof WalletAppHomeRoute;
   "/_wallet/_app/settings": typeof WalletAppSettingsRoute;
@@ -177,6 +186,7 @@ export interface FileRouteTypes {
     | "/receive"
     | "/request"
     | "/pay/$id"
+    | "/welcome/judges"
     | "/activity"
     | "/home"
     | "/settings"
@@ -194,6 +204,7 @@ export interface FileRouteTypes {
     | "/receive"
     | "/request"
     | "/pay/$id"
+    | "/welcome/judges"
     | "/activity"
     | "/home"
     | "/settings"
@@ -213,6 +224,7 @@ export interface FileRouteTypes {
     | "/_wallet/receive"
     | "/_wallet/request"
     | "/pay/$id"
+    | "/welcome/judges"
     | "/_wallet/_app/activity"
     | "/_wallet/_app/home"
     | "/_wallet/_app/settings"
@@ -229,6 +241,7 @@ export interface RootRouteChildren {
   RRoute: typeof RRoute;
   RestoreRoute: typeof RestoreRoute;
   PayIdRoute: typeof PayIdRoute;
+  WelcomeJudgesRoute: typeof WelcomeJudgesRoute;
   ApiActionsPayIdRoute: typeof ApiActionsPayIdRoute;
 }
 
@@ -309,6 +322,13 @@ declare module "@tanstack/react-router" {
       path: "/pay/$id";
       fullPath: "/pay/$id";
       preLoaderRoute: typeof PayIdRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/welcome/judges": {
+      id: "/welcome/judges";
+      path: "/welcome/judges";
+      fullPath: "/welcome/judges";
+      preLoaderRoute: typeof WelcomeJudgesRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/_wallet/_app/activity": {
@@ -401,6 +421,7 @@ const rootRouteChildren: RootRouteChildren = {
   RRoute: RRoute,
   RestoreRoute: RestoreRoute,
   PayIdRoute: PayIdRoute,
+  WelcomeJudgesRoute: WelcomeJudgesRoute,
   ApiActionsPayIdRoute: ApiActionsPayIdRoute,
 };
 export const routeTree = rootRouteImport

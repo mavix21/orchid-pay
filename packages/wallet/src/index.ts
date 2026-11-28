@@ -18,6 +18,8 @@ export * from "./device/enrollment";
 
 export * from "./device/payment-requests";
 
+export * from "./device/grants";
+
 export { currentUntil } from "./device/opening-drafts";
 
 export { receiveCurrentUntil } from "./device/link-receive";

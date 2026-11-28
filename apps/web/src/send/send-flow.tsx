@@ -360,12 +360,14 @@ export function SendFlow({
   asset,
   available,
   transfer,
+  linkAmount,
   nav,
   onTransfer,
 }: {
   asset: Asset;
   available: Amount;
   transfer: Option.Option<TransferId>;
+  linkAmount: Option.Option<PositiveAmount>;
   nav: (locked: boolean, edit?: () => void) => React.ReactNode;
   onTransfer: (id: Option.Option<TransferId>) => void;
 }) {
@@ -375,7 +377,10 @@ export function SendFlow({
     reduceSendFlow,
     transfer,
     Option.match({
-      onNone: () => SendStep.Choosing(),
+      onNone: () =>
+        Option.isSome(linkAmount)
+          ? SendStep.Linking({ amount: linkAmount })
+          : SendStep.Choosing(),
       onSome: (id) => SendStep.Tracking({ id, draft: Option.none() }),
     }),
   );
