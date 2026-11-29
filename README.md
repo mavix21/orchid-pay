@@ -9,12 +9,16 @@
 
 <p align="center">
   Self-custodial USDC wallet on Solana devnet for Latin America, starting in Peru.<br />
-  Built for the dev3pack Solana hackathon · English &amp; Spanish
+  Built for the Dev3pack Global Hackathon · English &amp; Spanish
 </p>
 
 <p align="center">
   <a href="https://orchid-pay-devnet.getorchid.workers.dev"><img src="https://img.shields.io/badge/live_demo-try_it_on_devnet-c11ca6?style=for-the-badge" alt="Live demo on Solana devnet" /></a>
   <a href="https://youtu.be/-Hsq4hxzjZM"><img src="https://img.shields.io/badge/watch-youtube_demo-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch YouTube demo" /></a>
+</p>
+
+<p align="center">
+  <strong>Judges:</strong> <a href="https://orchid-pay-devnet.getorchid.workers.dev/welcome/judges">claim 1 devnet USDC</a> with no app or seed phrase. Orchid pays the fees.
 </p>
 
 <p align="center">
@@ -38,6 +42,8 @@ Orchid lets anyone send USDC as a link in a chat message. The person who opens i
 - **Payment links that onboard.** The `orchid-links` Anchor program holds the unclaimed funds on Solana, and the link code stays in the URL `#fragment`, so the server never sees it. A recipient with no wallet claims straight into a new passkey wallet in two taps, with network fees and token-account rent sponsored. The sender can take the money back at any time; whichever of claim or reclaim lands first wins.
 - **Receive in a local wallet.** On the same link, the recipient taps **Local wallet**, picks Yape (Peru), PIX (Brazil), Nequi (Colombia) or Mercado Pago (Mexico), enters a phone number, PIX key or email, reviews the local-currency quote and follows the payout to completion. _On devnet a simulated payout partner receives the funds and nobody is paid; live payouts need a licensed partner._
 - **Payment requests payable from any Solana wallet.** Share a public `/pay/<id>` link for an exact USDC amount and an optional note. Payers settle in Orchid, or from Phantom, Solflare or any other Solana wallet through Solana Pay and Blinks, paying their own network fee.
+- **Activity in plain language.** Every payment reads in plain language, such as "Paid your request" or "You took the money back". When someone opens a new wallet by claiming your link, your activity welcomes them: "Lucia joined Orchid with your link".
+- **Pass it on.** After claiming the judge grant, one tap opens a payment link for half of it, ready to send to someone else.
 
 <table>
   <tr>
@@ -60,6 +66,8 @@ Orchid lets anyone send USDC as a link in a chat message. The person who opens i
 </table>
 
 ## How It Works
+
+The wallet's design and the platform constraints it relies on are in [docs/architecture](docs/architecture/wallet-devnet/rationale.md).
 
 ```mermaid
 sequenceDiagram
@@ -115,6 +123,8 @@ Setup installs dependencies, starts the local Postgres container `orchid-postgre
 
 Setup also creates a devnet sponsor if needed and attempts a SOL airdrop. If the airdrop fails, fund the printed public sponsor address at the [Solana faucet](https://faucet.solana.com) and rerun setup to open the simulated payout partner's USDC token account.
 
+Setup also creates the judge grant treasury and prints its address. Fund it with devnet USDC at the [Circle faucet](https://faucet.circle.com) so wallets can claim grants.
+
 ### Browser tests
 
 With Docker, Surfpool and the Anchor toolchain installed:
@@ -135,15 +145,20 @@ Playwright runs against Chromium with a virtual passkey authenticator, a local S
 - **Deposits from anywhere.** USDC sent from an exchange or another wallet is read per wallet from the history of its USDC account, with a cursor per wallet and a 64-bit ledger.
 - **Real end-to-end coverage.** The Anchor program, its Codama client and the whole app run together in Playwright tests on a local Surfnet, including passkey enrollment and claiming a link.
 
-## What is Next
+## What's Next
 
 - [x] Passkey wallets with sponsored fees and rent on Solana devnet
 - [x] Payment links backed by the `orchid-links` program, with reclaim at any time
 - [x] Payment requests payable through Solana Pay and Blinks
 - [x] Local wallet payouts through a simulated payout partner
+- [x] Judge grant: 1 devnet USDC per wallet from a capped server reserve
 - [ ] Licensed payout partners, starting with Yape in Peru
 - [ ] Security audit of the `orchid-links` program
 - [ ] Mainnet launch
+
+## Built Before vs. During the Hackathon
+
+Orchid started on Nov 27 from my earlier passkey wallet: passkey enrollment and backup, the server that drafts and sponsors transactions, and the Postgres ledger. Built during the hackathon: the `orchid_links` Anchor program and its Codama client, the Solana chain layer and settlement, payment links with claim and reclaim, simulated local-wallet payouts, Solana Pay and Blinks requests, the judge grant and the Surfpool end-to-end tests.
 
 ## The Team
 
