@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="https://orchid-pay-devnet.getorchid.workers.dev"><img src="https://img.shields.io/badge/live_demo-try_it_on_devnet-c11ca6?style=for-the-badge" alt="Live demo on Solana devnet" /></a>
+  <a href="https://youtu.be/-Hsq4hxzjZM"><img src="https://img.shields.io/badge/watch-youtube_demo-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch YouTube demo" /></a>
 </p>
 
 <p align="center">
