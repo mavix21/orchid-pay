@@ -12,6 +12,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { pagePreviewMeta } from "@/links/link-preview";
 import { LanguageSwitch } from "@/locale/language-switch";
 import { m } from "@/paraglide/messages";
+import { getLocale } from "@/paraglide/runtime";
 import { useHomeForSavedWallet } from "@/wallet/use-home-for-saved-wallet";
 import { deviceHoldsWallet } from "@/wallet/wallet-cookie";
 import { type CashOut, cashOutAt } from "@/welcome/cash-out-methods";
@@ -32,7 +33,7 @@ export const Route = createFileRoute("/")({
       title: m.welcome_preview_title(),
       description: m.welcome_preview_description(),
       path: "/",
-      image: "/og-payment-link.png",
+      image: `/og-welcome-${getLocale()}.png`,
     }),
   }),
   component: Welcome,
@@ -81,9 +82,6 @@ function Welcome() {
                 }
               />
             </span>
-          </p>
-          <p className="text-caption text-muted-foreground md:welcome-rise md:welcome-delay-2">
-            {m.welcome_cash_out_preview()}
           </p>
         </div>
         <div className="welcome-rise welcome-delay-3 grid place-items-center max-md:welcome-globe-space md:row-span-2">
