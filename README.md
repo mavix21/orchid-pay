@@ -100,6 +100,33 @@ sequenceDiagram
 - **Sponsorship:** Orchid's reserve sponsor is the fee payer of every transaction it drafts for its wallets and pays the rent of each wallet's USDC account. Users never need SOL.
 - **Settlement:** the server reads finalized results from the chain and tells an expired transaction apart from one a lagging or pruned RPC node cannot see yet.
 
+## On-chain
+
+Everything below can be checked on Solana devnet. The source is [programs/orchid-links/src/lib.rs](programs/orchid-links/src/lib.rs).
+
+| Item                           | Devnet address                                                                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `orchid_links` program         | [`GAgsxe3vwNSSFcsaMViggfk37wBaj7yioYaXFYa7Cv6M`](https://explorer.solana.com/address/GAgsxe3vwNSSFcsaMViggfk37wBaj7yioYaXFYa7Cv6M?cluster=devnet) |
+| USDC mint fixed by the program | [`4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`](https://explorer.solana.com/address/4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU?cluster=devnet) |
+
+| Instruction                      | What it does                                                                                                                                  |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `create(order_id, link, amount)` | The sender moves `amount` USDC into a new vault and records the link key; the rent recipient pays the rent.                                   |
+| `claim`                          | The link key signs to send the whole vault to any USDC token account, then closes both accounts and returns their rent to the rent recipient. |
+| `reclaim`                        | The sender signs to take the whole vault back the same way, with no waiting period.                                                           |
+
+| Account           | Seeds                              | Holds                                                                                       |
+| ----------------- | ---------------------------------- | ------------------------------------------------------------------------------------------- |
+| `unclaimed_funds` | `["link", sender, link, order_id]` | `UnclaimedFunds`: sender, link key, mint, rent recipient, amount, `reclaimable_at` and bump |
+| `vault`           | `["vault", unclaimed_funds]`       | The SPL token account holding the USDC, which is its own authority                          |
+
+| Devnet transaction                       | Signature                                                                                                                                             |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Create a 5 USDC link                     | [`3XFk5NVC…`](https://explorer.solana.com/tx/3XFk5NVChR1SUAYXYjoA3Vg9DWNh72FWKpTYHgpUCn9KXjsSwY82BiCPqg88Urmaykc6fap1W4ZZf9zQ52HxgV2F?cluster=devnet) |
+| Claim that link                          | [`4QPUhk8a…`](https://explorer.solana.com/tx/4QPUhk8aHbpaK3vDkRS5NqzCjMxTpJLhaGWojsYiuFBcU3tiJyeSaEMWdPCsVwFrZ2XaWycysej9qJvmQtXB3EB4?cluster=devnet) |
+| Create a 1 USDC link from another wallet | [`2fvZjtsT…`](https://explorer.solana.com/tx/2fvZjtsTdnPHCjMrHEQU1yvCAX2jb7QrHsYPcwjpJScSEVR6Ee61NYCMvNduzjkVs9GftFWLQT2tCk5WVrvdF72h?cluster=devnet) |
+| Claim that link                          | [`4CG2EK4K…`](https://explorer.solana.com/tx/4CG2EK4KR5irpTU1hjGnRG6vG31JpLhVeTcJNX3CE777zjpfscs5aC9bM7pThVgy3bBVcEMHwxU3YmadyxjzJuVg?cluster=devnet) |
+
 ## Tech Stack
 
 | Layer    | Technologies                                                                     |
