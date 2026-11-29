@@ -128,7 +128,6 @@ Playwright runs against Chromium with a virtual passkey authenticator, a local S
 
 ## Challenges and Accomplishments
 
-- **Switched chains mid-build.** Orchid started on another network. We first pulled every chain-specific detail behind one chain binding, then rebuilt addresses, signing, the `orchid-links` program, settlement and deposit reads for Solana, one tracked issue at a time.
 - **The link code never reaches the server.** The link code lives only in the URL fragment and on the devices. Browser tests assert that no request and no stored value ever contains it.
 - **Passkeys inside chat apps.** The in-app browsers of WhatsApp, Instagram and TikTok cannot evaluate a passkey's PRF, which is exactly where links get opened. Orchid detects them and hands the user off to their own browser before any passkey prompt.
 - **Honest settlement on Solana.** Deciding that a transaction expired is unsafe when an RPC node lags or has pruned history. Settlement only reports expiry when the node has caught up and still holds the history from when the transaction was drafted.
