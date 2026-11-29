@@ -1,7 +1,7 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "grant_preview_title": "Recibe 1 USDC de devnet en Orchid",
-  "grant_preview_description": "Quédate la mitad y envía la otra mitad a alguien más. Fondos de devnet para pruebas; Orchid cubre las comisiones.",
+  "grant_preview_description": "Recibe 1 USDC de devnet y luego envía una parte a alguien más. Orchid cubre las comisiones.",
   "grant_title": "Recibe tu aporte",
   "grant_checking": "Revisando el aporte",
   "grant_offer_label": "Para que los jurados prueben Orchid",
