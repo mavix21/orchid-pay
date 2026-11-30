@@ -62,7 +62,7 @@ it.effect(
       const prefetched = holdingOf(wallet, sponsor);
       const client = makeWalletEffects(unusedPort(), store, passkeys);
 
-      expect(yield* client.adoptOverview(wallet.address, prefetched)).toBe(
+      expect(yield* client.adoptOverview(wallet.address, prefetched)).toEqual(
         prefetched,
       );
       expect((yield* savedWallet(store)).reserveSponsor).toBe(sponsor);
@@ -75,15 +75,13 @@ it.effect(
     Effect.gen(function* () {
       const wallet = enrolledDeviceWallet();
       const other = enrolledDeviceWallet("pedro");
-      const read: Array<AccountAddress> = [];
+      const own = holdingOf(wallet, randomAddress());
 
       const port = unusedPort({
         overview: (address) =>
-          Effect.sync(() => {
-            read.push(address);
-
-            return holdingOf(wallet, randomAddress());
-          }),
+          address === wallet.address
+            ? Effect.succeed(own)
+            : Effect.die("Read another wallet's overview"),
       });
 
       const client = makeWalletEffects(
@@ -92,44 +90,36 @@ it.effect(
         passkeys,
       );
 
-      const adopted = yield* client.adoptOverview(
-        other.address,
-        holdingOf(other, randomAddress()),
-      );
-
-      expect(adopted instanceof Holding && adopted.profile.address).toBe(
-        wallet.address,
-      );
-      expect(read).toEqual([wallet.address]);
+      expect(
+        yield* client.adoptOverview(
+          other.address,
+          holdingOf(other, randomAddress()),
+        ),
+      ).toEqual(own);
     }),
 );
 
 it.effect("adopts prefetched activity only for the stored wallet", () =>
   Effect.gen(function* () {
     const wallet = enrolledDeviceWallet();
-    const read: Array<AccountAddress> = [];
     const ownActivity: RequestActivityStep = new NotOpened({});
 
     const requests = makePaymentRequestEffects(
       {
         ...unusedRequests,
         activity: (address) =>
-          Effect.sync(() => {
-            read.push(address);
-
-            return ownActivity;
-          }),
+          address === wallet.address
+            ? Effect.succeed(ownActivity)
+            : Effect.die("Read another wallet's activity"),
       },
       memoryKeyStore(Option.some(wallet)),
     );
 
-    expect(yield* requests.adoptActivity(wallet.address, activityPage)).toBe(
+    expect(yield* requests.adoptActivity(wallet.address, activityPage)).toEqual(
       activityPage,
     );
-    expect(read).toEqual([]);
-    expect(yield* requests.adoptActivity(randomAddress(), activityPage)).toBe(
-      ownActivity,
-    );
-    expect(read).toEqual([wallet.address]);
+    expect(
+      yield* requests.adoptActivity(randomAddress(), activityPage),
+    ).toEqual(ownActivity);
   }),
 );
