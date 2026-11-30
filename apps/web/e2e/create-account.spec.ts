@@ -1,5 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 import { AccountAddress } from "@workspace/wallet";
+import { newWalletAddress } from "@workspace/wallet/local-chain";
 import * as Schema from "effect/Schema";
 
 import {
@@ -12,6 +13,8 @@ import {
   usernameInput,
   walletActive,
 } from "./device";
+
+const walletHint = "orchid-wallet-hint";
 
 const forgetDevice = async (page: Page) => {
   await page.context().clearCookies();
@@ -44,6 +47,7 @@ test("redirects on the server by whether the device holds a wallet", async ({
 
 test("creates an open wallet that shows its deposit address after exactly two passkey prompts", async ({
   page,
+  request,
 }) => {
   await addAuthenticator(page, true);
 
@@ -83,6 +87,25 @@ test("creates an open wallet that shows its deposit address after exactly two pa
       timeout: 120_000,
     })
     .toBe(true);
+
+  const rendered = await page.request.get("/home");
+
+  const otherWallet = await request.get("/home", {
+    headers: {
+      cookie: (await page.context().cookies())
+        .map(({ name, value }) =>
+          name === walletHint
+            ? `${name}=${newWalletAddress()}.stored`
+            : `${name}=${value}`,
+        )
+        .join("; "),
+    },
+  });
+
+  expect(rendered.headers()["cache-control"]).toBe("private, no-store");
+  expect(await rendered.text()).toContain(`data-username="${username}"`);
+  expect(otherWallet.headers()["cache-control"]).toBe("private, no-store");
+  expect(await otherWallet.text()).not.toContain(address);
 
   await page.getByTestId("open-receive").click();
   await expect(page.getByTestId("deposit-address")).toHaveAttribute(
