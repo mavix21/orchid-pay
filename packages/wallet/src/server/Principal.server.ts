@@ -55,6 +55,7 @@ export class Principal extends Context.Service<
     ): Effect.Effect<void, SessionRequired | RateLimited | StoreFailure>;
     readonly admitsPublicCall: Effect.Effect<void, RateLimited>;
     readonly issued: Effect.Effect<Option.Option<SessionGrant>>;
+    readonly sessionAddress: Effect.Effect<Option.Option<AccountAddress>>;
   }
 >()("@workspace/wallet/server/Principal") {
   static readonly layer = Layer.effect(
@@ -179,12 +180,17 @@ export class Principal extends Context.Service<
         });
       });
 
+      const sessionAddress = presented.pipe(
+        Effect.map(Option.map((claims) => claims.address)),
+      );
+
       return Principal.of({
         grant,
         speaksFor,
         admitsDrafting,
         admitsPublicCall,
         issued,
+        sessionAddress,
       });
     }),
   );

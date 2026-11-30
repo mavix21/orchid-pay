@@ -23,7 +23,7 @@ import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 
-import { formattingLocale } from "@/locale/format";
+import { formattingLocale, formattingTimeZone } from "@/locale/format";
 import {
   Screen,
   ScreenActions,
@@ -159,6 +159,7 @@ const createdOn = (link: ListedPaymentLink, withSeconds: boolean) =>
     minute: "2-digit",
     second: withSeconds ? "2-digit" : undefined,
     hourCycle: "h23",
+    timeZone: formattingTimeZone(),
   });
 
 const linkLabel = (link: ListedPaymentLink) =>
@@ -262,6 +263,7 @@ const receivedOn = (link: ReceivedPaymentLink) =>
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
+    timeZone: formattingTimeZone(),
   });
 
 function ReceivedLinks({
