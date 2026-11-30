@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronLeftIcon, Flower2Icon } from "lucide-react";
-import { useEffect, useReducer, useRef, useState } from "react";
+import { use, useEffect, useReducer, useRef, useState } from "react";
 import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar";
 import { Button } from "@workspace/ui/components/button";
 import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
@@ -28,6 +28,7 @@ import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 
+import { readOnPageLoad, usePageLoadRead } from "@/wallet/device-presence";
 import { OrchidPending } from "@/components/orchid-pending";
 import { Screen, ScreenActions } from "@/components/screen";
 import { TopNav, type TopNavAction } from "@/components/top-nav";
@@ -66,13 +67,29 @@ const issueMessage = (issue: UsernameIssue) =>
     UsernameTooShort: () => m.username_too_short({ min: usernameMinLength }),
   });
 
-const checkDevice = async (walletClient: Pick<WalletClient, "saved">) => {
-  if (await deviceIsFresh())
-    return {
-      saved: Option.none<string>(),
-      pending: Option.none<EnrollmentPending>(),
-      unsupported: !(await deviceStorageOpens()),
-    };
+interface DeviceCheck {
+  readonly saved: Option.Option<string>;
+  readonly pending: Option.Option<EnrollmentPending>;
+  readonly unsupported: boolean;
+}
+
+const checkFreshDevice = async (): Promise<Option.Option<DeviceCheck>> =>
+  (await deviceIsFresh())
+    ? Option.some({
+        saved: Option.none(),
+        pending: Option.none(),
+        unsupported: !(await deviceStorageOpens()),
+      })
+    : Option.none();
+
+const freshDeviceOnLoad = readOnPageLoad(checkFreshDevice);
+
+const checkDevice = async (
+  walletClient: Pick<WalletClient, "saved">,
+): Promise<DeviceCheck> => {
+  const fresh = await checkFreshDevice();
+
+  if (Option.isSome(fresh)) return fresh.value;
 
   const [saved, pending] = await Promise.all([
     walletClient.saved(),
@@ -88,6 +105,29 @@ const checkDevice = async (walletClient: Pick<WalletClient, "saved">) => {
   };
 };
 
+const sameCheck = (left: DeviceCheck, right: DeviceCheck) =>
+  Option.isNone(left.saved) &&
+  Option.isNone(right.saved) &&
+  Option.isNone(left.pending) &&
+  Option.isNone(right.pending) &&
+  left.unsupported === right.unsupported;
+
+const deviceChecked = ({ saved, pending, unsupported }: DeviceCheck) =>
+  EnrollmentEvent.Checked({
+    pending,
+    saved: Option.isNone(pending) ? saved : Option.none(),
+    problem: unsupported
+      ? Option.some(unsupportedDeviceProblem())
+      : Option.none(),
+  });
+
+const firstStage = (checkedOnLoad: Option.Option<DeviceCheck>) =>
+  Option.match(checkedOnLoad, {
+    onNone: () => EnrollmentStep.Checking(),
+    onSome: (checked) =>
+      advanceEnrollment(EnrollmentStep.Checking(), deviceChecked(checked)),
+  });
+
 interface EnrollmentFlowProps {
   title: string;
   incoming?: string;
@@ -99,7 +139,19 @@ interface EnrollmentFlowProps {
   onRestore?: () => void;
 }
 
-export function EnrollmentFlow({
+export function EnrollmentFlow(props: EnrollmentFlowProps) {
+  const reading = usePageLoadRead(freshDeviceOnLoad, (current) => current);
+
+  if (Predicate.isTagged(reading, "Reading")) use(freshDeviceOnLoad.settled);
+
+  return Match.valueTags(reading, {
+    Reading: () => null,
+    Read: ({ value }) => <EnrollmentSteps {...props} checkedOnLoad={value} />,
+    Unread: () => <EnrollmentSteps {...props} checkedOnLoad={Option.none()} />,
+  });
+}
+
+function EnrollmentSteps({
   title,
   incoming,
   back,
@@ -108,10 +160,14 @@ export function EnrollmentFlow({
   onEnrolled,
   onOpened,
   onRestore,
-}: EnrollmentFlowProps) {
+  checkedOnLoad: firstCheck,
+}: EnrollmentFlowProps & { checkedOnLoad: Option.Option<DeviceCheck> }) {
+  const [checkedOnLoad] = useState(firstCheck);
+
   const [stage, dispatch] = useReducer(
     advanceEnrollment,
-    EnrollmentStep.Checking(),
+    checkedOnLoad,
+    firstStage,
   );
 
   const [username, setUsername] = useState("");
@@ -136,31 +192,29 @@ export function EnrollmentFlow({
   useEffect(() => {
     let current = true;
 
-    void checkDevice(walletClient).then(({ saved, pending, unsupported }) => {
-      if (!current) return;
+    void checkDevice(walletClient).then((checked) => {
+      freshDeviceOnLoad.expire();
+
+      if (
+        !current ||
+        Option.exists(checkedOnLoad, (onLoad) => sameCheck(onLoad, checked))
+      )
+        return;
 
       setUsername(
-        Option.match(pending, {
+        Option.match(checked.pending, {
           onSome: (found) => found.username,
-          onNone: () => Option.getOrElse(saved, () => ""),
+          onNone: () => Option.getOrElse(checked.saved, () => ""),
         }),
       );
 
-      send(
-        EnrollmentEvent.Checked({
-          pending,
-          saved: Option.isNone(pending) ? saved : Option.none(),
-          problem: unsupported
-            ? Option.some(unsupportedDeviceProblem())
-            : Option.none(),
-        }),
-      );
+      send(deviceChecked(checked));
     });
 
     return () => {
       current = false;
     };
-  }, [walletClient]);
+  }, [walletClient, checkedOnLoad]);
 
   const readReceive = (answer: ReviewEnrollmentReceiveOutcome) => {
     if (Predicate.isTagged(answer, "EnrollmentPending")) {

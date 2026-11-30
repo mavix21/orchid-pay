@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";
+import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 
+import {
+  type LoadReading,
+  mayHoldWallet,
+  readOnPageLoad,
+  usePageLoadRead,
+} from "@/wallet/device-presence";
 import { DeviceFailure, useWalletTask } from "@/send/use-wallet-task";
 import { walletEffects } from "@/wallet";
-import { mayHoldWallet } from "@/wallet/device-presence";
 
 type SavedUsername = {
   readonly read: boolean;
@@ -29,6 +35,17 @@ const savedUsername = Effect.promise(mayHoldWallet).pipe(
   ),
 );
 
+const presenceOnLoad = readOnPageLoad(mayHoldWallet);
+
+const noSavedWallet: SavedUsername = { read: true, username: Option.none() };
+
+const absentWhenRead = (reading: LoadReading<boolean>) =>
+  Match.valueTags(reading, {
+    Reading: () => false,
+    Read: ({ value: mayHold }) => !mayHold,
+    Unread: () => false,
+  });
+
 export function useSavedUsername() {
   const task = useWalletTask();
 
@@ -41,14 +58,17 @@ export function useSavedUsername() {
     username: Option.none(),
   });
 
+  const absentOnLoad = usePageLoadRead(presenceOnLoad, absentWhenRead);
+
   useEffect(() => {
-    task.run(savedUsername, (answer) =>
+    task.run(savedUsername, (answer) => {
+      presenceOnLoad.expire();
       setSaved({
         read: true,
         username: answer instanceof DeviceFailure ? Option.none() : answer,
-      }),
-    );
+      });
+    });
   }, [pathname]);
 
-  return saved;
+  return !saved.read && absentOnLoad ? noSavedWallet : saved;
 }
