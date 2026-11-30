@@ -12,16 +12,18 @@ import { TokenIcon } from "@/components/token-icon";
 import { TopNav } from "@/components/top-nav";
 import { amountLabel } from "@/send/money";
 import { SendUnavailable } from "@/send/send-unavailable";
-import { readSend, useSendRead } from "@/send/send-read";
+import { overviewRead } from "@/wallet/overview-read";
 import type { ShownOverview } from "@/wallet/session-reads";
 import { rendersForSession } from "@/wallet/session-render";
 import { m } from "@/paraglide/messages";
+
+const sendRead = overviewRead();
 
 export const Route = createFileRoute("/_wallet/send/")({
   ssr: rendersForSession,
   pendingMs: 0,
   pendingComponent: () => <ChooseAssetFrame loading />,
-  loader: () => readSend(),
+  loader: () => sendRead.read(),
   component: ChooseAsset,
 });
 
@@ -57,7 +59,7 @@ function ChooseAssetFrame({
 }
 
 function ChooseAsset() {
-  const shown = useSendRead(Route.id, Route.useLoaderData());
+  const shown = sendRead.useShownOverview(Route.id, Route.useLoaderData());
 
   return Option.match(shown, {
     onNone: () => <ChooseAssetFrame loading />,

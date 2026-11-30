@@ -1,13 +1,6 @@
 import { XIcon } from "lucide-react";
-import {
-  Link,
-  createFileRoute,
-  redirect,
-  useRouter,
-} from "@tanstack/react-router";
+import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { Button } from "@workspace/ui/components/button";
-import type { DeviceOverview, Profile } from "@workspace/wallet";
-import * as Data from "effect/Data";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 
@@ -21,6 +14,9 @@ import {
 import { TopNav } from "@/components/top-nav";
 import { DepositAddress } from "@/receive/deposit-address";
 import { type OpeningCopy, OpeningFlow } from "@/wallet/opening-flow";
+import { overviewRead } from "@/wallet/overview-read";
+import type { ShownOverview } from "@/wallet/session-reads";
+import { rendersForSession } from "@/wallet/session-render";
 import { UnavailableNotice, unavailableNotice } from "@/wallet/unavailable";
 import { m } from "@/paraglide/messages";
 
@@ -32,38 +28,23 @@ const depositCopy = (): OpeningCopy => ({
   action: m.opening_action(),
 });
 
-class Unopened extends Data.TaggedClass("Unopened")<{
-  readonly profile: Profile;
-}> {}
-
-const shownReceive = (overview: DeviceOverview) =>
-  Match.value(overview).pipe(
-    Match.tag("NoWallet", () => {
-      throw redirect({ to: "/", replace: true });
-    }),
-    Match.tag("NotOpened", ({ profile }) =>
-      Option.match(profile, {
-        onNone: () => {
-          throw redirect({ to: "/create-account", replace: true });
-        },
-        onSome: (owner) => new Unopened({ profile: owner }),
-      }),
-    ),
-    Match.orElse((shown) => shown),
-  );
+const receiveRead = overviewRead();
 
 export const Route = createFileRoute("/_wallet/receive")({
-  ssr: false,
+  ssr: rendersForSession,
   pendingMs: 0,
-  pendingComponent: () => (
+  pendingComponent: ReceivePending,
+  loader: () => receiveRead.read(),
+  component: Receive,
+});
+
+function ReceivePending() {
+  return (
     <ReceiveFrame>
       <OrchidPending title={m.deposit_preparing()} />
     </ReceiveFrame>
-  ),
-  loader: async ({ context }) =>
-    shownReceive(await context.walletClient.overview()),
-  component: Receive,
-});
+  );
+}
 
 function ReceiveFrame({ children }: { children: React.ReactNode }) {
   return (
@@ -80,8 +61,16 @@ function ReceiveFrame({ children }: { children: React.ReactNode }) {
 }
 
 function Receive() {
+  const shown = receiveRead.useShownOverview(Route.id, Route.useLoaderData());
+
+  return Option.match(shown, {
+    onNone: () => <ReceivePending />,
+    onSome: (overview) => <ShownReceive overview={overview} />,
+  });
+}
+
+function ShownReceive({ overview }: { overview: typeof ShownOverview.Type }) {
   const router = useRouter();
-  const shown = Route.useLoaderData();
 
   const opening = (username: string) => (
     <OpeningFlow
@@ -93,9 +82,8 @@ function Receive() {
 
   return (
     <ReceiveFrame>
-      {Match.valueTags(shown, {
+      {Match.valueTags(overview, {
         Holding: ({ profile }) => <DepositAddress address={profile.address} />,
-        Unopened: ({ profile }) => opening(profile.username),
         NeedsReopening: ({ profile }) => opening(profile.username),
         InvalidAddress: () => (
           <ReceiveUnavailable
