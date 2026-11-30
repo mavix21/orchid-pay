@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  Suspense,
+  startTransition,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { BanknoteIcon, WalletIcon } from "lucide-react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Button } from "@workspace/ui/components/button";
@@ -21,9 +28,8 @@ import { PasskeyBrowserGate } from "@/browser/passkey-browser-gate";
 import { BrandLogo } from "@/components/brand-logo";
 import { NetworkBadge } from "@/components/network-badge";
 import { BloomActions, BloomHero } from "@/components/orchid-bloom";
+import { afterFirstPaint, deferred } from "@/components/deferred";
 import { Screen } from "@/components/screen";
-import { ExternalClaimFlow } from "@/links/external-claim-flow";
-import { PayoutFlow } from "@/links/payout-flow";
 import { linkPreviewMeta } from "@/links/link-preview";
 import { LanguageSwitch } from "@/locale/language-switch";
 import { senderLanguageQuery } from "@/locale/sender-language";
@@ -44,8 +50,41 @@ import { amountLabel } from "@/send/money";
 import { DeviceFailure, useWalletTask } from "@/send/use-wallet-task";
 import { walletEffects } from "@/wallet";
 import { enrollmentEffects } from "@/wallet/enrollment";
-import { EnrollmentFlow } from "@/wallet/enrollment-flow";
-import { SessionConfirmation } from "@/wallet/session-confirmation";
+
+const externalClaimFlow = deferred(() =>
+  import("@/links/external-claim-flow").then(
+    ({ ExternalClaimFlow }) => ExternalClaimFlow,
+  ),
+);
+
+const payoutFlow = deferred(() =>
+  import("@/links/payout-flow").then(({ PayoutFlow }) => PayoutFlow),
+);
+
+const enrollmentFlow = deferred(() =>
+  import("@/wallet/enrollment-flow").then(
+    ({ EnrollmentFlow }) => EnrollmentFlow,
+  ),
+);
+
+const sessionConfirmation = deferred(() =>
+  import("@/wallet/session-confirmation").then(
+    ({ SessionConfirmation }) => SessionConfirmation,
+  ),
+);
+
+const ExternalClaimFlow = externalClaimFlow.Suspending;
+const PayoutFlow = payoutFlow.Suspending;
+const EnrollmentFlow = enrollmentFlow.Suspending;
+const SessionConfirmation = sessionConfirmation.Suspending;
+
+const preloadReceiveFlows = () =>
+  Promise.allSettled([
+    externalClaimFlow.preload(),
+    payoutFlow.preload(),
+    enrollmentFlow.preload(),
+    sessionConfirmation.preload(),
+  ]);
 
 export const Route = createFileRoute("/r")({
   ssr: false,
@@ -136,14 +175,20 @@ function PaymentLinkPage() {
         </LinkResultScreen>
       </Screen>
     ),
-    onSome: (valid) => <ReceiveLink key={valid.code} opened={valid} />,
+    onSome: (valid) => (
+      <Suspense fallback={null}>
+        <ReceiveLink key={valid.code} opened={valid} />
+      </Suspense>
+    ),
   });
 }
 
 function ReceiveLink({ opened }: { opened: ReadLinkCode }) {
   const { walletClient } = Route.useRouteContext();
   const task = useWalletTask();
-  const [step, setStep] = useState<ReceiveStep>(ReceiveStep.Reading());
+  const [step, showStep] = useState<ReceiveStep>(ReceiveStep.Reading());
+
+  const setStep = (next: ReceiveStep) => startTransition(() => showStep(next));
   const { code } = opened;
 
   const read = () => {
@@ -158,6 +203,12 @@ function ReceiveLink({ opened }: { opened: ReadLinkCode }) {
   };
 
   useEffect(read, []);
+
+  const offered = Predicate.isTagged(step, "Offered");
+
+  useEffect(() => {
+    if (offered) afterFirstPaint(() => void preloadReceiveFlows());
+  }, [offered]);
 
   const review = (open: PaymentLinkOpen) => {
     const received = amountLabel(open.amount, open.asset);
